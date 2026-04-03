@@ -1,0 +1,27 @@
+package gestionAssociations.dto.filter;
+
+
+import lombok.*;
+import lombok.experimental.FieldDefaults;
+
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
+@Data
+@FieldDefaults(level = AccessLevel.PRIVATE)
+public class UserFilter {
+
+    String email;
+
+    String firstName;
+
+    String lastName;
+
+    Boolean active;
+
+    String globalRole;
+
+    Long associationId;
+
+    String roleName;
+}

@@ -1,0 +1,62 @@
+package gestionAssociations.repository;
+
+import com.querydsl.core.BooleanBuilder;
+import gestionAssociations.dto.filter.MemberFilter;
+import gestionAssociations.entity.MemberEntity;
+import gestionAssociations.entity.QMemberEntity;
+import lombok.NonNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.querydsl.QuerydslPredicateExecutor;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface MemberRepository extends JpaRepository<MemberEntity, Long>, QuerydslPredicateExecutor<MemberEntity> {
+
+    List<MemberEntity> findByActiveTrue();
+
+    List<MemberEntity> findByAssociationId(Long associationId);
+
+    Optional<MemberEntity> findByEmail(String email);
+
+    List<MemberEntity> findByAssociationIdAndActiveTrue(Long associationId);
+
+    default Page<MemberEntity> findAllByFilters(MemberFilter filter, @NonNull Pageable pageable) {
+
+        BooleanBuilder builder = new BooleanBuilder();
+
+        if (filter.getFirstName() != null && !filter.getFirstName().isBlank()) {
+            builder.and(QMemberEntity.memberEntity.firstName.containsIgnoreCase(filter.getFirstName().toLowerCase()));
+        }
+
+        if (filter.getLastName() != null && !filter.getLastName().isBlank()) {
+            builder.and(QMemberEntity.memberEntity.lastName.containsIgnoreCase(filter.getLastName().toLowerCase()));
+        }
+
+        if (filter.getEmail() != null && !filter.getEmail().isBlank()) {
+            builder.and(QMemberEntity.memberEntity.email.containsIgnoreCase(filter.getEmail().toLowerCase()));
+        }
+
+        if (filter.getPhone() != null && !filter.getPhone().isBlank()) {
+            builder.and(QMemberEntity.memberEntity.phone.eq(filter.getPhone()));
+        }
+
+        if (filter.getActive() != null) {
+            builder.and(QMemberEntity.memberEntity.active.eq(filter.getActive()));
+        }
+
+        if (filter.getAssociationId() != null) {
+            builder.and(QMemberEntity.memberEntity.association.id.eq(filter.getAssociationId()));
+        }
+
+        if (filter.getMembershipDate() != null) {
+            builder.and(QMemberEntity.memberEntity.membershipDate.eq(filter.getMembershipDate()));
+        }
+
+        return this.findAll(builder, pageable);
+    }
+}

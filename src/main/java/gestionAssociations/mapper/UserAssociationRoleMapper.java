@@ -1,0 +1,18 @@
+package gestionAssociations.mapper;
+
+import gestionAssociations.dto.UserAssociationRoleDto;
+import gestionAssociations.entity.UserAssociationRole;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.ReportingPolicy;
+
+    @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
+    public interface UserAssociationRoleMapper {
+
+        @Mapping(source = "user.id", target = "userId")
+        @Mapping(source = "association.id", target = "associationId")
+        @Mapping(source = "role.id", target = "roleId")
+        @Mapping(source = "role.name", target = "roleName")
+        @Mapping(source = "association.name", target = "associationName")
+        UserAssociationRoleDto toDto(UserAssociationRole entity);
+    }
