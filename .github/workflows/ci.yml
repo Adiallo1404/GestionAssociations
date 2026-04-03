@@ -1,0 +1,27 @@
+name: CI - GestionAssociations
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v3
+
+      - name: Installer Java 17
+        uses: actions/setup-java@v3
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Build avec Maven
+        run: mvn clean package -DskipTests
+
+      - name: Lancer les tests
+        run: mvn test
