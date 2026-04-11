@@ -21,6 +21,8 @@ public class DocumentDto {
 
     String urlStockage;
 
+    String cheminFichier;
+
     String nomOriginal;
 
     TypeDocument typeDocument;
@@ -40,6 +42,8 @@ public class DocumentDto {
     Boolean actif;
 
     Long associationId;
+
+    String associationName;
 
     Long uploadeParId;
 

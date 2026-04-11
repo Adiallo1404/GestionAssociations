@@ -25,6 +25,8 @@ public class MemberDto {
 
     String email;
 
+    String associationName;
+
     String postalAddress;
 
     Boolean active;

@@ -121,7 +121,12 @@ public class CotisationServiceImpl implements CotisationService {
     public Page<CotisationDto> getCotisationsByFilters(CotisationFilter filter, Pageable pageable) {
         Page<CotisationDto> dtos = cotisationRepository
                 .findAllByFilters(filter, pageable)
-                .map(cotisationMapper::toDto);
+                .map(c -> {
+                    if (c.getMember() != null) {
+                        c.getMember().getFirstName();
+                    }
+                    return cotisationMapper.toDto(c);
+                });
 
         log.info("getCotisationsByFilters ok - filter: {}, total: {}",
                 filter, dtos.getTotalElements());

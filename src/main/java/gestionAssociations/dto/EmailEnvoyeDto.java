@@ -8,6 +8,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -30,4 +32,6 @@ public class EmailEnvoyeDto {
     String contenu;
 
     Long associationId;
+
+    LocalDateTime dateEnvoi;
 }

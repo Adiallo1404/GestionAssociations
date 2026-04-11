@@ -10,6 +10,7 @@ import gestionAssociations.repository.AssociationRepository;
 import gestionAssociations.repository.EmailEnvoyeRepository;
 import gestionAssociations.services.EmailEnvoyeService;
 import lombok.AccessLevel;
+import java.time.LocalDateTime;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
@@ -45,6 +46,7 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
         // Mapping DTO -> Entity
         EmailEnvoyeEntity entity = emailEnvoyeMapper.toEntity(dto);
         entity.setAssociation(association);
+        entity.setDateEnvoi(LocalDateTime.now());
 
         // Sauvegarde en base
         EmailEnvoyeEntity saved = emailEnvoyeRepository.save(entity);

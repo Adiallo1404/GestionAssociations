@@ -10,6 +10,7 @@ import org.mapstruct.ReportingPolicy;
 public interface DocumentMapper {
 
     @Mapping(source = "association.id", target = "associationId")
+    @Mapping(source = "association.name", target = "associationName")
     @Mapping(source = "uploadePar.id", target = "uploadeParId")
     @Mapping(source = "member.id", target = "memberId")
     DocumentDto toDto(DocumentEntity entity);
@@ -17,5 +18,6 @@ public interface DocumentMapper {
     @Mapping(target = "association", ignore = true)
     @Mapping(target = "uploadePar", ignore = true)
     @Mapping(target = "member", ignore = true)
+    @Mapping(target = "dateUpload", ignore = true)
     DocumentEntity toEntity(DocumentDto dto);
 }

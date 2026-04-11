@@ -18,7 +18,6 @@ import java.time.LocalDateTime;
 
 public class DocumentEntity {
 
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
@@ -28,9 +27,13 @@ public class DocumentEntity {
     @Column(name = "nom_fichier", nullable = false, length = 255)
     String nomFichier;
 
-    @NotBlank(message = "L'URL de stockage est obligatoire")
+    // URL publique pour télécharger le fichier (générée automatiquement)
     @Column(name = "url_stockage", nullable = false, length = 500)
     String urlStockage;
+
+    // Chemin physique du fichier sur le serveur
+    @Column(name = "chemin_fichier", length = 500)
+    String cheminFichier;
 
     @Column(name = "nom_original", length = 255)
     String nomOriginal;

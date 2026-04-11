@@ -24,22 +24,18 @@ public interface UserRepository extends JpaRepository<UserEntity, Long>, Queryds
     default Page<UserEntity> findAllByFilters(UserFilter filter, @NonNull Pageable pageable) {
 
         QUserEntity user = QUserEntity.userEntity;
-        QUserAssociationRole userRole = QUserAssociationRole.userAssociationRole;
 
         BooleanBuilder builder = new BooleanBuilder();
-
-        if (filter.getEmail() != null && !filter.getEmail().isBlank()) {
-            builder.and(user.email.containsIgnoreCase(filter.getEmail()));
+        
+        if (filter.getKeyword() != null && !filter.getKeyword().isBlank()) {
+            builder.and(
+                    user.firstName.containsIgnoreCase(filter.getKeyword())
+                            .or(user.lastName.containsIgnoreCase(filter.getKeyword()))
+                            .or(user.email.containsIgnoreCase(filter.getKeyword()))
+            );
         }
 
-        if (filter.getFirstName() != null && !filter.getFirstName().isBlank()) {
-            builder.and(user.firstName.containsIgnoreCase(filter.getFirstName()));
-        }
-
-        if (filter.getLastName() != null && !filter.getLastName().isBlank()) {
-            builder.and(user.lastName.containsIgnoreCase(filter.getLastName()));
-        }
-
+        // 🔹 AUTRES FILTRES (optionnels)
         if (filter.getActive() != null) {
             builder.and(user.active.eq(filter.getActive()));
         }
@@ -48,12 +44,10 @@ public interface UserRepository extends JpaRepository<UserEntity, Long>, Queryds
             builder.and(user.globalRole.eq(filter.getGlobalRole()));
         }
 
-        // Filtrage par association via les UserAssociationRoles
         if (filter.getAssociationId() != null) {
             builder.and(user.userAssociationRoles.any().association.id.eq(filter.getAssociationId()));
         }
 
-        // Filtrage par rôle dans l'association
         if (filter.getRoleName() != null && !filter.getRoleName().isBlank()) {
             builder.and(user.userAssociationRoles.any().role.name.eq(filter.getRoleName()));
         }

@@ -8,7 +8,9 @@ import lombok.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -25,37 +27,33 @@ public interface MemberRepository extends JpaRepository<MemberEntity, Long>, Que
 
     List<MemberEntity> findByAssociationIdAndActiveTrue(Long associationId);
 
-    default Page<MemberEntity> findAllByFilters(MemberFilter filter, @NonNull Pageable pageable) {
+    // ✅ AJOUT : charge l'association en même temps (évite LazyInitializationException)
+    @Query("SELECT m FROM MemberEntity m LEFT JOIN FETCH m.association WHERE m.id = :id")
+    Optional<MemberEntity> findByIdWithAssociation(@Param("id") Long id);
 
+    default Page<MemberEntity> findAllByFilters(MemberFilter filter, @NonNull Pageable pageable) {
         BooleanBuilder builder = new BooleanBuilder();
 
-        if (filter.getFirstName() != null && !filter.getFirstName().isBlank()) {
-            builder.and(QMemberEntity.memberEntity.firstName.containsIgnoreCase(filter.getFirstName().toLowerCase()));
-        }
+        if (filter.getFirstName() != null && !filter.getFirstName().isBlank())
+            builder.and(QMemberEntity.memberEntity.firstName.containsIgnoreCase(filter.getFirstName()));
 
-        if (filter.getLastName() != null && !filter.getLastName().isBlank()) {
-            builder.and(QMemberEntity.memberEntity.lastName.containsIgnoreCase(filter.getLastName().toLowerCase()));
-        }
+        if (filter.getLastName() != null && !filter.getLastName().isBlank())
+            builder.and(QMemberEntity.memberEntity.lastName.containsIgnoreCase(filter.getLastName()));
 
-        if (filter.getEmail() != null && !filter.getEmail().isBlank()) {
-            builder.and(QMemberEntity.memberEntity.email.containsIgnoreCase(filter.getEmail().toLowerCase()));
-        }
+        if (filter.getEmail() != null && !filter.getEmail().isBlank())
+            builder.and(QMemberEntity.memberEntity.email.containsIgnoreCase(filter.getEmail()));
 
-        if (filter.getPhone() != null && !filter.getPhone().isBlank()) {
+        if (filter.getPhone() != null && !filter.getPhone().isBlank())
             builder.and(QMemberEntity.memberEntity.phone.eq(filter.getPhone()));
-        }
 
-        if (filter.getActive() != null) {
+        if (filter.getActive() != null)
             builder.and(QMemberEntity.memberEntity.active.eq(filter.getActive()));
-        }
 
-        if (filter.getAssociationId() != null) {
+        if (filter.getAssociationId() != null)
             builder.and(QMemberEntity.memberEntity.association.id.eq(filter.getAssociationId()));
-        }
 
-        if (filter.getMembershipDate() != null) {
+        if (filter.getMembershipDate() != null)
             builder.and(QMemberEntity.memberEntity.membershipDate.eq(filter.getMembershipDate()));
-        }
 
         return this.findAll(builder, pageable);
     }

@@ -13,5 +13,6 @@ public interface EmailEnvoyeMapper {
     EmailEnvoyeDto toDto(EmailEnvoyeEntity entity);
 
     @Mapping(target = "association", ignore = true)
+    @Mapping(target = "dateEnvoi", ignore = true)
     EmailEnvoyeEntity toEntity(EmailEnvoyeDto dto);
 }

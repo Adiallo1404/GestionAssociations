@@ -14,5 +14,6 @@ public interface UserMapper {
     UserDto toDto(UserEntity entity);
 
     @Mapping(target = "userAssociationRoles", ignore = true)
+    @Mapping(target = "dateCreation", ignore = true)
     UserEntity toEntity(UserDto dto);
 }
