@@ -3,7 +3,7 @@ package gestionAssociations.services.impl;
 import gestionAssociations.dto.UserAssociationRoleDto;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.RoleEntity;
-import gestionAssociations.entity.UserAssociationRole;
+import gestionAssociations.entity.UserAssociationRoleEntity;
 import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceAlreadyExistException;
 import gestionAssociations.exception.ResourceNotFoundException;
@@ -58,8 +58,8 @@ public class UserAssociationRoleServiceImpl implements UserAssociationRoleServic
         AssociationEntity association = getAssociationOrThrow(dto.getAssociationId());
         RoleEntity role = getRoleOrThrow(dto.getRoleId());
 
-        UserAssociationRole saved = userAssociationRoleRepository.save(
-                UserAssociationRole.builder()
+        UserAssociationRoleEntity saved = userAssociationRoleRepository.save(
+                UserAssociationRoleEntity.builder()
                         .user(user)
                         .association(association)
                         .role(role)
@@ -77,12 +77,12 @@ public class UserAssociationRoleServiceImpl implements UserAssociationRoleServic
     public UserAssociationRoleDto updateRole(Long id, UserAssociationRoleDto dto) {
 
         /* Récupération de l'affectation existante */
-        UserAssociationRole existing = getUserAssociationRoleOrThrow(id);
+        UserAssociationRoleEntity existing = getUserAssociationRoleOrThrow(id);
 
         RoleEntity newRole = getRoleOrThrow(dto.getRoleId());
 
         existing.setRole(newRole);
-        UserAssociationRole updated = userAssociationRoleRepository.save(existing);
+        UserAssociationRoleEntity updated = userAssociationRoleRepository.save(existing);
 
         log.info("updateRole ok - id: {}, newRoleId: {}", updated.getId(), newRole.getId());
 
@@ -94,7 +94,7 @@ public class UserAssociationRoleServiceImpl implements UserAssociationRoleServic
     @Transactional(readOnly = true)
     public UserAssociationRoleDto getRoleByUserAndAssociation(Long userId, Long associationId) {
 
-        UserAssociationRole entity = userAssociationRoleRepository
+        UserAssociationRoleEntity entity = userAssociationRoleRepository
                 .findByUserIdAndAssociationId(userId, associationId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         MessageFormat.format("Role not found for userId={0} and associationId={1}", userId, associationId)
@@ -124,7 +124,7 @@ public class UserAssociationRoleServiceImpl implements UserAssociationRoleServic
     @Override
     public UserAssociationRoleDto removeRole(Long id) {
 
-        UserAssociationRole entity = getUserAssociationRoleOrThrow(id);
+        UserAssociationRoleEntity entity = getUserAssociationRoleOrThrow(id);
 
         UserAssociationRoleDto deletedDto = userAssociationRoleMapper.toDto(entity);
 
@@ -151,7 +151,7 @@ public class UserAssociationRoleServiceImpl implements UserAssociationRoleServic
                 .orElseThrow(() -> new ResourceNotFoundException(ROLE, id));
     }
 
-    private UserAssociationRole getUserAssociationRoleOrThrow(Long id) {
+    private UserAssociationRoleEntity getUserAssociationRoleOrThrow(Long id) {
         return userAssociationRoleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(USER_ASSOCIATION_ROLE, id));
     }

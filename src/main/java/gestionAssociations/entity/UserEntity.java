@@ -63,7 +63,7 @@ public class UserEntity {
     // 🔵 Liens vers les rôles dans les associations
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @Builder.Default
-    List<UserAssociationRole> userAssociationRoles = new ArrayList<>();
+    List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
 
     @PrePersist
     public void prePersist() {

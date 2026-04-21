@@ -2,7 +2,7 @@ package gestionAssociations.repository;
 
 import com.querydsl.core.BooleanBuilder;
 import gestionAssociations.entity.QUserAssociationRole;
-import gestionAssociations.entity.UserAssociationRole;
+import gestionAssociations.entity.UserAssociationRoleEntity;
 import lombok.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,17 +14,17 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface UserAssociationRoleRepository extends CrudRepository<UserAssociationRole, Long>, QuerydslPredicateExecutor<UserAssociationRole> {
+public interface UserAssociationRoleRepository extends CrudRepository<UserAssociationRoleEntity, Long>, QuerydslPredicateExecutor<UserAssociationRoleEntity> {
 
-    List<UserAssociationRole> findByUserId(Long userId);
+    List<UserAssociationRoleEntity> findByUserId(Long userId);
 
-    List<UserAssociationRole> findByAssociationId(Long associationId);
+    List<UserAssociationRoleEntity> findByAssociationId(Long associationId);
 
-    Optional<UserAssociationRole> findByUserIdAndAssociationId(Long userId, Long associationId);
+    Optional<UserAssociationRoleEntity> findByUserIdAndAssociationId(Long userId, Long associationId);
 
     boolean existsByUserIdAndAssociationId(Long userId, Long associationId);
 
-    default Page<UserAssociationRole> findAllByFilters(Long userId, Long associationId, Long roleId, @NonNull Pageable pageable) {
+    default Page<UserAssociationRoleEntity> findAllByFilters(Long userId, Long associationId, Long roleId, @NonNull Pageable pageable) {
         BooleanBuilder builder = new BooleanBuilder();
 
         if (userId != null) {

@@ -1,7 +1,7 @@
 package gestionAssociations.mapper;
 
 import gestionAssociations.dto.UserAssociationRoleDto;
-import gestionAssociations.entity.UserAssociationRole;
+import gestionAssociations.entity.UserAssociationRoleEntity;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.ReportingPolicy;
@@ -14,5 +14,5 @@ import org.mapstruct.ReportingPolicy;
         @Mapping(source = "role.id", target = "roleId")
         @Mapping(source = "role.name", target = "roleName")
         @Mapping(source = "association.name", target = "associationName")
-        UserAssociationRoleDto toDto(UserAssociationRole entity);
+        UserAssociationRoleDto toDto(UserAssociationRoleEntity entity);
     }

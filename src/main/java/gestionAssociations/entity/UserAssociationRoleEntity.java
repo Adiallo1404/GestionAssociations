@@ -16,7 +16,7 @@ import java.time.LocalDateTime;
 @Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString(exclude = {"user", "association", "role"})
-public class UserAssociationRole {
+public class UserAssociationRoleEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

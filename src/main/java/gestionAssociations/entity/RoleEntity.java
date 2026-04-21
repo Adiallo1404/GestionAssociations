@@ -57,5 +57,5 @@ public class RoleEntity {
 
     @OneToMany(mappedBy = "role", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @Builder.Default
-    List<UserAssociationRole> userAssociationRoles = new ArrayList<>();
+    List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
 }
