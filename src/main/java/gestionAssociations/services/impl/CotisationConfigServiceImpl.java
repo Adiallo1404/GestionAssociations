@@ -22,7 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class CotisationConfigServiceImpl implements CotisationConfigService {
 
-
     static final String COTISATION_CONFIG = "CotisationConfig";
     static final String ASSOCIATION = "Association";
 
@@ -33,11 +32,16 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     @Override
     public CotisationConfigDto createConfig(CotisationConfigDto cotisationConfigDto) {
 
-        /* Vérification de l'existence de l'association liée */
+        // ✅ Vérification si une config existe déjà pour cette association
+        if (cotisationConfigRepository.findByAssociationId(cotisationConfigDto.getAssociationId()).isPresent()) {
+            throw new IllegalArgumentException(
+                    "Une configuration existe déjà pour l'association id=" + cotisationConfigDto.getAssociationId()
+            );
+        }
+
         AssociationEntity association = associationRepository.findById(cotisationConfigDto.getAssociationId())
                 .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, cotisationConfigDto.getAssociationId()));
 
-        /* Mapping du DTO en entité et rattachement de l'association */
         CotisationConfigEntity entity = cotisationConfigMapper.toEntity(cotisationConfigDto);
         entity.setAssociation(association);
 
@@ -51,11 +55,9 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     @Override
     public CotisationConfigDto updateConfig(Long associationId, CotisationConfigDto cotisationConfigDto) {
 
-        /* Récupération de la config existante via l'association */
         CotisationConfigEntity existingConfig = cotisationConfigRepository.findByAssociationId(associationId)
                 .orElseThrow(() -> new ResourceNotFoundException(COTISATION_CONFIG, associationId));
 
-        /* Mise à jour des champs métier uniquement — on conserve l'association et l'id */
         existingConfig.setMontantDefaut(cotisationConfigDto.getMontantDefaut());
         existingConfig.setPeriodicite(cotisationConfigDto.getPeriodicite());
         existingConfig.setJourLimitePaiement(cotisationConfigDto.getJourLimitePaiement());
@@ -73,13 +75,12 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     @Transactional(readOnly = true)
     public CotisationConfigDto getConfigByAssociation(Long associationId) {
 
-        /* Récupération de la config liée à l'association */
         CotisationConfigDto cotisationConfigDto = cotisationConfigMapper.toDto(
                 cotisationConfigRepository.findByAssociationId(associationId)
                         .orElseThrow(() -> new ResourceNotFoundException(COTISATION_CONFIG, associationId))
         );
 
-        log.info("getConfigByAssociation end ok - associationId: {}, config: {}", associationId, cotisationConfigDto);
+        log.info("getConfigByAssociation end ok - associationId: {}", associationId);
 
         return cotisationConfigDto;
     }
@@ -87,16 +88,12 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     @Override
     public CotisationConfigDto deleteConfig(Long associationId) {
 
-        /* Récupération de la config avant suppression pour la retourner */
         CotisationConfigDto deletedConfig = getConfigByAssociation(associationId);
 
-        /* Suppression via l'association */
         cotisationConfigRepository.deleteByAssociationId(associationId);
 
-        log.info("deleteConfig end ok - associationId: {}, config: {}", associationId, deletedConfig);
+        log.info("deleteConfig end ok - associationId: {}", associationId);
 
         return deletedConfig;
     }
-
-
 }

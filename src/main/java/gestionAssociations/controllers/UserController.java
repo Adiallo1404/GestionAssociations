@@ -1,5 +1,6 @@
 package gestionAssociations.controllers;
 
+import gestionAssociations.dto.CreateUserDto;
 import gestionAssociations.dto.UserDto;
 import gestionAssociations.dto.filter.UserFilter;
 import gestionAssociations.services.UserService;
@@ -28,12 +29,11 @@ public class UserController {
     @Operation(summary = "Créer un utilisateur")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Utilisateur créé"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "400", description = "Requête invalide")
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public UserDto createUser(@Valid @RequestBody UserDto dto) {
+    public UserDto createUser(@Valid @RequestBody CreateUserDto dto) {
         return userService.createUser(dto);
     }
 
@@ -41,8 +41,7 @@ public class UserController {
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Utilisateur mis à jour"),
             @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé")
     })
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.OK)
@@ -56,8 +55,7 @@ public class UserController {
     @Operation(summary = "Récupérer un utilisateur par ID")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Utilisateur trouvé"),
-            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.OK)
@@ -70,8 +68,7 @@ public class UserController {
     @Operation(summary = "Récupérer un utilisateur par email")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Utilisateur trouvé"),
-            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé")
     })
     @GetMapping(value = "/email", produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.OK)
@@ -84,8 +81,7 @@ public class UserController {
     @Operation(summary = "Supprimer un utilisateur")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "204", description = "Utilisateur supprimé"),
-            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé")
     })
     @DeleteMapping(value = "/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
@@ -97,8 +93,7 @@ public class UserController {
 
     @Operation(summary = "Lister les utilisateurs avec filtres")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Liste récupérée")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
@@ -118,11 +113,10 @@ public class UserController {
                 .firstName(firstName)
                 .lastName(lastName)
                 .active(active)
-                .globalRole(globalRole)
                 .associationId(associationId)
                 .roleName(roleName)
                 .build();
 
-        return userService.getUsersByFilters(filter, pageable);
+        return userService.searchUsers(filter, pageable);
     }
 }

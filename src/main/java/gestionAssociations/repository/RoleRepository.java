@@ -21,6 +21,7 @@ public interface RoleRepository extends CrudRepository<RoleEntity, Long>, Queryd
 
     Optional<RoleEntity> findByName(String name);
 
+    List<RoleEntity> findByPermissionsContains(Permission permission);
 
     default Page<RoleEntity> findAllByFilters(String name, Pageable pageable) {
         BooleanBuilder builder = new BooleanBuilder();
@@ -31,6 +32,4 @@ public interface RoleRepository extends CrudRepository<RoleEntity, Long>, Queryd
 
         return findAll(builder, pageable);
     }
-
-    List<RoleEntity> findByPermissionsContains(Permission permission);
 }

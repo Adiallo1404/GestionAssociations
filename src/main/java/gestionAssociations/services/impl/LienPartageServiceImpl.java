@@ -18,7 +18,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.Optional;
+import java.util.UUID;
 
 @Slf4j
 @Service
@@ -27,16 +29,16 @@ import java.util.Optional;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class LienPartageServiceImpl implements LienPartageService {
 
-    static final String LIEN = "LienPartage";
+    static final String LIEN     = "LienPartage";
     static final String DOCUMENT = "Document";
-    static final String USER = "User";
+    static final String USER     = "User";
 
     final LienPartageRepository lienPartageRepository;
-    final DocumentRepository documentRepository;
-    final UserRepository userRepository;
-    final LienPartageMapper lienPartageMapper;
+    final DocumentRepository    documentRepository;
+    final UserRepository        userRepository;
+    final LienPartageMapper     lienPartageMapper;
 
-    /* Création d’un lien de partage */
+    /* Création d'un lien de partage */
     @Override
     public LienPartageDto createLien(LienPartageDto dto) {
 
@@ -52,8 +54,10 @@ public class LienPartageServiceImpl implements LienPartageService {
         entity.setDocument(document);
         entity.setCreePar(creePar);
 
-        // Vérifie unicité token si déjà fourni
-        if (entity.getToken() != null) {
+        // ✅ Auto-génération du token si non fourni, sinon vérification unicité
+        if (entity.getToken() == null || entity.getToken().isBlank()) {
+            entity.setToken(UUID.randomUUID().toString());
+        } else {
             Optional<LienPartageEntity> exist = lienPartageRepository.findByToken(entity.getToken());
             if (exist.isPresent()) {
                 throw new IllegalArgumentException("Token already exists");
@@ -106,7 +110,7 @@ public class LienPartageServiceImpl implements LienPartageService {
         return entities.map(lienPartageMapper::toDto);
     }
 
-    /*  helpers privés */
+    /* helpers privés */
 
     private LienPartageEntity getLienOrThrow(Long id) {
         return lienPartageRepository.findById(id)

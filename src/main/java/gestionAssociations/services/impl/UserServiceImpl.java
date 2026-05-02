@@ -1,7 +1,9 @@
 package gestionAssociations.services.impl;
 
+import gestionAssociations.dto.CreateUserDto;
 import gestionAssociations.dto.UserDto;
 import gestionAssociations.dto.filter.UserFilter;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.UserMapper;
@@ -27,14 +29,27 @@ public class UserServiceImpl implements UserService {
 
     final UserRepository userRepository;
     final UserMapper userMapper;
+    final PasswordEncoder passwordEncoder;
 
     @Override
-    public UserDto createUser(UserDto userDto) {
+    public UserDto createUser(CreateUserDto dto) {
 
-        /* Mapping du DTO en entité puis persistance en base */
-        UserEntity saved = userRepository.save(userMapper.toEntity(userDto));
+        if (userRepository.existsByEmail(dto.getEmail())) {
+            throw new IllegalArgumentException("Email déjà utilisé");
+        }
 
-        log.info("createUser end ok - id: {}, user: {}", saved.getId(), saved);
+        UserEntity entity = UserEntity.builder()
+                .email(dto.getEmail())
+                .firstName(dto.getFirstName())
+                .lastName(dto.getLastName())
+                .globalRole(dto.getGlobalRole() != null ? dto.getGlobalRole() : UserEntity.GlobalRole.USER)
+                .password(passwordEncoder.encode(dto.getPassword()))
+                .active(true)
+                .build();
+
+        UserEntity saved = userRepository.save(entity);
+
+        log.info("createUser ok - id: {}", saved.getId());
 
         return userMapper.toDto(saved);
     }
@@ -42,15 +57,22 @@ public class UserServiceImpl implements UserService {
     @Override
     public UserDto updateUser(Long id, UserDto userDto) {
 
-        /* Vérification de l'existence de l'utilisateur */
-        userRepository.findById(id)
+        UserEntity existing = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(USER, id));
 
-        /* Mise à jour : on force l'id pour éviter toute incohérence */
-        userDto.setId(id);
-        UserEntity updated = userRepository.save(userMapper.toEntity(userDto));
+        /* Mise à jour champ par champ (IMPORTANT) */
 
-        log.info("updateUser end ok - id: {}, user: {}", updated.getId(), updated);
+        existing.setFirstName(userDto.getFirstName());
+        existing.setLastName(userDto.getLastName());
+        existing.setActive(userDto.getActive());
+
+        if (userDto.getGlobalRole() != null) {
+            existing.setGlobalRole(UserEntity.GlobalRole.valueOf(userDto.getGlobalRole()));
+        }
+
+        UserEntity updated = userRepository.save(existing);
+
+        log.info("updateUser ok - id: {}", updated.getId());
 
         return userMapper.toDto(updated);
     }
@@ -59,57 +81,54 @@ public class UserServiceImpl implements UserService {
     @Transactional(readOnly = true)
     public UserDto getUserById(Long id) {
 
-        /* Récupération de l'utilisateur par son identifiant */
-        UserDto userDto = userMapper.toDto(
-                userRepository.findById(id)
-                        .orElseThrow(() -> new ResourceNotFoundException(USER, id))
-        );
+        UserEntity entity = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(USER, id));
 
-        log.info("getUserById end ok - id: {}, user: {}", userDto.getId(), userDto);
-
-        return userDto;
+        return userMapper.toDto(entity);
     }
 
     @Override
     @Transactional(readOnly = true)
     public UserDto getUserByEmail(String email) {
 
-        /* Récupération de l'utilisateur par son adresse email */
-        UserDto userDto = userMapper.toDto(
-                userRepository.findByEmail(email)
-                        .orElseThrow(() -> new ResourceNotFoundException(USER, email))
-        );
+        UserEntity entity = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException(USER, email));
 
-        log.info("getUserByEmail end ok - email: {}, user: {}", userDto.getEmail(), userDto);
-
-        return userDto;
+        return userMapper.toDto(entity);
     }
 
     @Override
     public UserDto deleteUser(Long id) {
 
-        /* Récupération de l'utilisateur avant suppression pour le retourner */
-        UserDto deletedUser = getUserById(id);
+        UserEntity entity = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(USER, id));
 
-        /* Suppression de l'entité en base */
-        userRepository.deleteById(id);
+        userRepository.delete(entity);
 
-        log.info("deleteUser end ok - id: {}, user: {}", id, deletedUser);
+        log.info("deleteUser ok - id: {}", id);
 
-        return deletedUser;
+        return userMapper.toDto(entity);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<UserDto> getUsersByFilters(UserFilter filter, Pageable pageable) {
+    public Page<UserDto> searchUsers(UserFilter filter, Pageable pageable) {
 
-        /* Recherche paginée avec les filtres dynamiques QueryDSL */
-        Page<UserDto> users = userRepository
+        return userRepository
                 .findAllByFilters(filter, pageable)
                 .map(userMapper::toDto);
+    }
 
-        log.info("getUsersByFilters end ok - filter: {}, total: {}", filter, users.getTotalElements());
+    @Override
+    public void changePassword(Long userId, String newPassword) {
 
-        return users;
+        UserEntity user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException(USER, userId));
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+
+        userRepository.save(user);
+
+        log.info("changePassword ok - id: {}", userId);
     }
 }

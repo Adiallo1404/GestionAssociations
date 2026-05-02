@@ -8,6 +8,8 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -44,6 +46,13 @@ public class GlobalControllerExceptionHandler {
     public Error forbiddenAction(Exception e) {
         log.error(e.getMessage());
         return new Error(HttpStatus.FORBIDDEN.value(), e.getMessage());
+    }
+
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    @ExceptionHandler({BadCredentialsException.class, UsernameNotFoundException.class})
+    public Error unauthorized(Exception e) {
+        log.error(e.getMessage());
+        return new Error(HttpStatus.UNAUTHORIZED.value(), "Email ou mot de passe incorrect");
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)

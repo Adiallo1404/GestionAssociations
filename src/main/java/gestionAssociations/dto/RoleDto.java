@@ -23,10 +23,10 @@ public class RoleDto {
 
     String externalReference;
 
-    @Builder.Default
     Collection<Permission> permissions = new ArrayList<>();
 
     LocalDateTime creationDate;
+
     LocalDateTime modificationDate;
 
 }

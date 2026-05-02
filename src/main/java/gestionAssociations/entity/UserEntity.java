@@ -7,6 +7,7 @@ import jakarta.validation.constraints.Size;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
+import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -23,8 +24,8 @@ import java.util.List;
 public class UserEntity {
 
     @Id
-    @Column(name = "roleid", unique = true, nullable = false)
-    @GeneratedValue(strategy = GenerationType.TABLE , generator = "UserGen" )
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "id")
     @EqualsAndHashCode.Include
     Long id;
 
@@ -42,9 +43,6 @@ public class UserEntity {
     @Column(name = "last_name", nullable = false, length = 100)
     String lastName;
 
-    @Column(name = "global_role", length = 50)
-    String globalRole; // ex: ADMIN, USER
-
     @Column(nullable = false)
     @Builder.Default
     Boolean active = true;
@@ -60,10 +58,24 @@ public class UserEntity {
     @Column(name = "last_login_at")
     LocalDateTime lastLoginAt;
 
+    @NotBlank
+    @Column(nullable = false)
+    String password;
+
     // 🔵 Liens vers les rôles dans les associations
-    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
+    @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
-    List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
+    private List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "global_role", length = 50, nullable = false)
+    private GlobalRole globalRole;
+
+    public enum GlobalRole {
+        SUPER_ADMIN,
+        ADMIN,
+        USER
+    }
 
     @PrePersist
     public void prePersist() {
@@ -72,5 +84,4 @@ public class UserEntity {
             this.active = true;
         }
     }
-
 }

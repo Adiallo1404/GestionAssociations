@@ -1,5 +1,6 @@
 package gestionAssociations.services;
 
+import gestionAssociations.dto.CreateUserDto;
 import gestionAssociations.dto.UserDto;
 import gestionAssociations.dto.filter.UserFilter;
 import jakarta.validation.Valid;
@@ -8,7 +9,7 @@ import org.springframework.data.domain.Pageable;
 
 public interface UserService {
 
-    UserDto createUser(@Valid UserDto userDto);
+    UserDto createUser(@Valid CreateUserDto dto);
 
     UserDto updateUser(Long id, @Valid UserDto userDto);
 
@@ -18,5 +19,7 @@ public interface UserService {
 
     UserDto deleteUser(Long id);
 
-    Page<UserDto> getUsersByFilters(UserFilter filter, Pageable pageable);
+    Page<UserDto> searchUsers(UserFilter filter, Pageable pageable);
+
+    void changePassword(Long userId, String newPassword);
 }

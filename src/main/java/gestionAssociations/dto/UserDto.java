@@ -13,8 +13,6 @@ public class UserDto {
 
     Long id;
 
-    String keyword;
-
     String email;
 
     String firstName;

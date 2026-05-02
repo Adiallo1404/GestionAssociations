@@ -17,13 +17,10 @@ public class UserFilter {
 
     String firstName;
 
-    String keyword;
 
     String lastName;
 
     Boolean active;
-
-    String globalRole;
 
     LocalDateTime dateCreation;
 

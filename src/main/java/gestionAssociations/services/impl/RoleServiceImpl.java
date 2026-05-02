@@ -29,12 +29,13 @@ public class RoleServiceImpl implements RoleService {
 
     static final String ROLE = "Role";
 
-    final RoleRepository roleRepository;
-    final RoleMapper roleMapper;
+    RoleRepository roleRepository;
+    RoleMapper roleMapper;
 
-    // Création d’un rôle
+    // CREATE
     @Override
     public RoleDto createRole(RoleDto roleDto) {
+
         if (roleDto.getName() == null || roleDto.getName().isBlank()) {
             throw new IllegalArgumentException("Le nom du rôle est obligatoire");
         }
@@ -46,101 +47,117 @@ public class RoleServiceImpl implements RoleService {
         RoleEntity entity = roleMapper.toEntity(roleDto);
         RoleEntity saved = roleRepository.save(entity);
 
-        log.info("createRole ok - id: {}, name: {}", saved.getId(), saved.getName());
+        log.info("createRole ok - id: {}", saved.getId());
         return roleMapper.toDto(saved);
     }
 
-    // Mise à jour d’un rôle
+    // UPDATE
     @Override
-    public RoleDto updateRole(RoleDto roleDto) {
-        RoleEntity existing = getRoleOrThrowById(roleDto.getId());
+    public RoleDto updateRole(Long id, RoleDto roleDto) {
 
-        if (roleDto.getName() != null && !roleDto.getName().isBlank()) existing.setName(roleDto.getName());
-        if (roleDto.getDescription() != null) existing.setDescription(roleDto.getDescription());
-        if (roleDto.getExternalReference() != null) existing.setExternalReference(roleDto.getExternalReference());
-        if (roleDto.getPermissions() != null) existing.setPermissions(new ArrayList<>(roleDto.getPermissions()));
+        RoleEntity existing = getRoleOrThrowById(id);
+
+        if (roleDto.getName() != null && !roleDto.getName().isBlank()) {
+            existing.setName(roleDto.getName());
+        }
+
+        if (roleDto.getDescription() != null) {
+            existing.setDescription(roleDto.getDescription());
+        }
+
+        if (roleDto.getExternalReference() != null) {
+            existing.setExternalReference(roleDto.getExternalReference());
+        }
+
+        if (roleDto.getPermissions() != null) {
+            existing.getPermissions().clear();
+            existing.getPermissions().addAll(roleDto.getPermissions());
+        }
 
         RoleEntity updated = roleRepository.save(existing);
-        log.info("updateRole ok - id: {}, name: {}", updated.getId(), updated.getName());
+
+        log.info("updateRole ok - id: {}", updated.getId());
         return roleMapper.toDto(updated);
     }
 
-    // Récupération par ID
+    // GET BY ID
     @Override
     @Transactional(readOnly = true)
     public RoleDto getRoleById(Long id) {
-        RoleEntity entity = getRoleOrThrowById(id);
-        return roleMapper.toDto(entity);
+        return roleMapper.toDto(getRoleOrThrowById(id));
     }
 
-    // Récupération par nom
+    // GET BY NAME
     @Override
     @Transactional(readOnly = true)
     public RoleDto getRoleByName(String name) {
         RoleEntity entity = roleRepository.findByName(name)
-                .orElseThrow(() -> new ResourceNotFoundException("Role", name));
+                .orElseThrow(() -> new ResourceNotFoundException(ROLE, name));
+
         return roleMapper.toDto(entity);
     }
 
-    // Pagination + filtre par nom
+    // LIST
     @Override
     @Transactional(readOnly = true)
     public Page<RoleDto> getRoles(String name, Pageable pageable) {
-        Page<RoleEntity> page = roleRepository.findAllByFilters(name, pageable);
-        return page.map(roleMapper::toDto);
+        return roleRepository.findAllByFilters(name, pageable)
+                .map(roleMapper::toDto);
     }
 
-    // Suppression d’un rôle
+    // DELETE
     @Override
-    public RoleDto deleteRole(Long id) {
+    public void deleteRole(Long id) {
         RoleEntity entity = getRoleOrThrowById(id);
-        RoleDto dto = roleMapper.toDto(entity);
         roleRepository.delete(entity);
-        log.info("deleteRole ok - id: {}, name: {}", id, entity.getName());
-        return dto;
+
+        log.info("deleteRole ok - id: {}", id);
     }
 
-    // Ajout d’une permission
+    // ADD PERMISSION (SAFE)
     @Override
-    public RoleDto addPermission(String roleName, Permission permission) {
-        RoleEntity role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new ResourceNotFoundException("Role", roleName));
+    public RoleDto addPermission(Long roleId, Permission permission) {
+
+        RoleEntity role = getRoleOrThrowById(roleId);
+
+        if (role.getPermissions() == null) {
+            role.setPermissions(new ArrayList<>());
+        }
 
         if (!role.getPermissions().contains(permission)) {
             role.getPermissions().add(permission);
-            roleRepository.save(role);
         }
 
-        log.info("addPermission ok - role: {}, permission: {}", roleName, permission);
-        return roleMapper.toDto(role);
+        return roleMapper.toDto(roleRepository.save(role));
     }
 
-    // Suppression d’une permission
+    // REMOVE PERMISSION (SAFE)
     @Override
-    public RoleDto removePermission(String roleName, Permission permission) {
-        RoleEntity role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new ResourceNotFoundException("Role", roleName));
+    public RoleDto removePermission(Long roleId, Permission permission) {
 
-        if (role.getPermissions().contains(permission)) {
+        RoleEntity role = getRoleOrThrowById(roleId);
+
+        if (role.getPermissions() != null) {
             role.getPermissions().remove(permission);
-            roleRepository.save(role);
         }
 
-        log.info("removePermission ok - role: {}, permission: {}", roleName, permission);
-        return roleMapper.toDto(role);
+        return roleMapper.toDto(roleRepository.save(role));
     }
 
-    //  Liste des permissions d’un rôle
+    // LIST PERMISSIONS
     @Override
-    public List<Permission> getPermissions(String roleName) {
-        RoleEntity role = roleRepository.findByName(roleName)
-                .orElseThrow(() -> new ResourceNotFoundException("Role", roleName));
-        return new ArrayList<>(role.getPermissions());
+    public List<Permission> getPermissions(Long roleId) {
+
+        RoleEntity role = getRoleOrThrowById(roleId);
+
+        return role.getPermissions() == null
+                ? new ArrayList<>()
+                : new ArrayList<>(role.getPermissions());
     }
 
-    // Helper privé
+    // HELPER
     private RoleEntity getRoleOrThrowById(Long id) {
         return roleRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Role", id));
+                .orElseThrow(() -> new ResourceNotFoundException(ROLE, id));
     }
 }

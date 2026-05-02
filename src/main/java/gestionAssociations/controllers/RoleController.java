@@ -25,138 +25,114 @@ import java.util.List;
 @RequiredArgsConstructor
 public class RoleController {
 
-    final RoleService roleService;
+    private final RoleService roleService;
 
+    // CREATE
     @Operation(summary = "Créer un rôle")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Rôle créé"),
-            @ApiResponse(responseCode = "400", description = "Nom du rôle manquant"),
+            @ApiResponse(responseCode = "400", description = "Données invalides"),
             @ApiResponse(responseCode = "409", description = "Rôle déjà existant"),
             @ApiResponse(responseCode = "500", description = "Erreur serveur")
     })
-    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public RoleDto createRole(
-            @Valid @RequestBody RoleDto dto) {
+    public RoleDto createRole(@Valid @RequestBody RoleDto dto) {
         return roleService.createRole(dto);
     }
 
-    @Operation(summary = "Mettre à jour un rôle")
+    // UPDATE
+    @Operation(summary = "Modifier un rôle")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Rôle mis à jour"),
-            @ApiResponse(responseCode = "404", description = "Rôle non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Rôle modifié"),
+            @ApiResponse(responseCode = "404", description = "Rôle introuvable")
     })
-    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PutMapping(value = "/{id}",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public RoleDto updateRole(
-            @Parameter(description = "ID du rôle", required = true)
-            @PathVariable("id") Long id,
+            @Parameter(description = "ID du rôle")
+            @PathVariable Long id,
             @Valid @RequestBody RoleDto dto) {
-        dto.setId(id);
-        return roleService.updateRole(dto);
+
+        return roleService.updateRole(id, dto);
     }
 
+    // GET BY ID
     @Operation(summary = "Récupérer un rôle par ID")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Rôle trouvé"),
-            @ApiResponse(responseCode = "404", description = "Rôle non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
-    })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public RoleDto getRoleById(
-            @Parameter(description = "ID du rôle", required = true)
-            @PathVariable("id") Long id) {
+    public RoleDto getRoleById(@PathVariable Long id) {
         return roleService.getRoleById(id);
     }
 
+    // GET BY NAME
     @Operation(summary = "Récupérer un rôle par nom")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Rôle trouvé"),
-            @ApiResponse(responseCode = "404", description = "Rôle non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
-    })
     @GetMapping(value = "/name/{name}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public RoleDto getRoleByName(
-            @Parameter(description = "Nom du rôle", required = true)
-            @PathVariable("name") String name) {
+    public RoleDto getRoleByName(@PathVariable String name) {
         return roleService.getRoleByName(name);
     }
 
-    @Operation(summary = "Lister les rôles avec filtre par nom")
-    @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
-    })
+    // LIST
+    @Operation(summary = "Lister les rôles")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<RoleDto> getRoles(
-            @Parameter(description = "Filtrer par nom du rôle")
             @RequestParam(value = "name", required = false) String name,
-            @Parameter(hidden = true) Pageable pageable) {
+            Pageable pageable) {
+
         return roleService.getRoles(name, pageable);
     }
 
-    @Operation(summary = "Supprimer un rôle par ID")
+    // DELETE
+    @Operation(summary = "Supprimer un rôle")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Rôle supprimé"),
-            @ApiResponse(responseCode = "404", description = "Rôle non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Rôle supprimé"),
+            @ApiResponse(responseCode = "404", description = "Rôle introuvable")
     })
-    @DeleteMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public RoleDto deleteRole(
-            @Parameter(description = "ID du rôle", required = true)
-            @PathVariable("id") Long id) {
-        return roleService.deleteRole(id);
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteRole(@PathVariable Long id) {
+        roleService.deleteRole(id);
     }
 
+    // ADD PERMISSION
     @Operation(summary = "Ajouter une permission à un rôle")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Permission ajoutée"),
-            @ApiResponse(responseCode = "404", description = "Rôle non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "404", description = "Rôle introuvable")
     })
-    @PatchMapping(value = "/{roleName}/permissions/add", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PatchMapping("/{roleId}/permissions/add")
     public RoleDto addPermission(
-            @Parameter(description = "Nom du rôle", required = true)
-            @PathVariable("roleName") String roleName,
-            @Parameter(description = "Permission à ajouter", required = true)
-            @RequestParam("permission") Permission permission) {
-        return roleService.addPermission(roleName, permission);
+            @Parameter(description = "ID du rôle")
+            @PathVariable Long roleId,
+            @RequestParam Permission permission) {
+
+        return roleService.addPermission(roleId, permission);
     }
 
+    // REMOVE PERMISSION
     @Operation(summary = "Supprimer une permission d'un rôle")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "200", description = "Permission supprimée"),
-            @ApiResponse(responseCode = "404", description = "Rôle non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "404", description = "Rôle introuvable")
     })
-    @PatchMapping(value = "/{roleName}/permissions/remove", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PatchMapping("/{roleId}/permissions/remove")
     public RoleDto removePermission(
-            @Parameter(description = "Nom du rôle", required = true)
-            @PathVariable("roleName") String roleName,
-            @Parameter(description = "Permission à supprimer", required = true)
-            @RequestParam("permission") Permission permission) {
-        return roleService.removePermission(roleName, permission);
+            @PathVariable Long roleId,
+            @RequestParam Permission permission) {
+
+        return roleService.removePermission(roleId, permission);
     }
 
+    // GET PERMISSIONS
     @Operation(summary = "Lister les permissions d'un rôle")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste des permissions récupérée"),
-            @ApiResponse(responseCode = "404", description = "Rôle non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Permissions récupérées"),
+            @ApiResponse(responseCode = "404", description = "Rôle introuvable")
     })
-    @GetMapping(value = "/{roleName}/permissions", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public List<Permission> getPermissions(
-            @Parameter(description = "Nom du rôle", required = true)
-            @PathVariable("roleName") String roleName) {
-        return roleService.getPermissions(roleName);
+    @GetMapping("/{roleId}/permissions")
+    public List<Permission> getPermissions(@PathVariable Long roleId) {
+        return roleService.getPermissions(roleId);
     }
 }
