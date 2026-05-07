@@ -16,16 +16,15 @@ import java.time.LocalDate;
 import java.util.List;
 
 @Repository
-
 public interface CotisationRepository extends JpaRepository<CotisationEntity, Long>, QuerydslPredicateExecutor<CotisationEntity> {
 
     List<CotisationEntity> findByAssociationId(Long associationId);
-
     List<CotisationEntity> findByMemberId(Long memberId);
-
     List<CotisationEntity> findByStatut(StatutCotisation statut);
-
     List<CotisationEntity> findByDateEcheanceBefore(LocalDate date);
+    List<CotisationEntity> findByMemberIdAndStatutIn(Long memberId, List<StatutCotisation> statuts);
+
+    List<CotisationEntity> findByAssociationIdAndStatutIn(Long associationId, List<StatutCotisation> statuts);
 
     boolean existsByMemberIdAndPeriodeDebutAndPeriodeFin(Long memberId, LocalDate debut, LocalDate fin);
 
@@ -33,40 +32,36 @@ public interface CotisationRepository extends JpaRepository<CotisationEntity, Lo
 
         BooleanBuilder builder = new BooleanBuilder();
 
-        if (filter.getStatut() != null) {
+        if (filter.getStatut() != null)
             builder.and(QCotisationEntity.cotisationEntity.statut.eq(filter.getStatut()));
-        }
 
-        if (filter.getPeriodeDebut() != null) {
+        if (filter.getPeriodeDebut() != null)
             builder.and(QCotisationEntity.cotisationEntity.periodeDebut.goe(filter.getPeriodeDebut()));
-        }
 
-        if (filter.getPeriodeFin() != null) {
+        if (filter.getPeriodeFin() != null)
             builder.and(QCotisationEntity.cotisationEntity.periodeFin.loe(filter.getPeriodeFin()));
-        }
 
-        if (filter.getDateEcheance() != null) {
+        if (filter.getDateEcheance() != null)
             builder.and(QCotisationEntity.cotisationEntity.dateEcheance.eq(filter.getDateEcheance()));
-        }
 
-        if (filter.getDatePaiement() != null) {
+        if (filter.getDatePaiement() != null)
             builder.and(QCotisationEntity.cotisationEntity.datePaiement.eq(filter.getDatePaiement()));
-        }
 
-        if (filter.getMontantMin() != null) {
+        if (filter.getMontantMin() != null)
             builder.and(QCotisationEntity.cotisationEntity.montant.goe(filter.getMontantMin()));
-        }
 
-        if (filter.getMontantMax() != null) {
+        if (filter.getMontantMax() != null)
             builder.and(QCotisationEntity.cotisationEntity.montant.loe(filter.getMontantMax()));
-        }
 
-        if (filter.getAssociationId() != null) {
+        if (filter.getAssociationId() != null)
             builder.and(QCotisationEntity.cotisationEntity.association.id.eq(filter.getAssociationId()));
-        }
 
-        if (filter.getMemberId() != null) {
+        if (filter.getMemberId() != null)
             builder.and(QCotisationEntity.cotisationEntity.member.id.eq(filter.getMemberId()));
+
+        // ✅ Filtre par liste d'associations — ADMIN ne voit que ses associations
+        if (filter.getAssociationIds() != null && !filter.getAssociationIds().isEmpty()) {
+            builder.and(QCotisationEntity.cotisationEntity.association.id.in(filter.getAssociationIds()));
         }
 
         return this.findAll(builder, pageable);

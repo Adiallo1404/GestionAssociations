@@ -13,10 +13,9 @@ import gestionAssociations.repository.AssociationRepository;
 import gestionAssociations.repository.DocumentRepository;
 import gestionAssociations.repository.MemberRepository;
 import gestionAssociations.repository.UserRepository;
+import gestionAssociations.security.SecurityUtils;
 import gestionAssociations.services.DocumentService;
-import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
-import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
@@ -24,6 +23,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -42,11 +42,12 @@ public class DocumentServiceImpl implements DocumentService {
     static final String USER        = "User";
     static final String MEMBER      = "Member";
 
-    private final DocumentRepository documentRepository;
+    private final DocumentRepository    documentRepository;
     private final AssociationRepository associationRepository;
-    private final UserRepository userRepository;
-    private final MemberRepository memberRepository;
-    private final DocumentMapper documentMapper;
+    private final UserRepository        userRepository;
+    private final MemberRepository      memberRepository;
+    private final DocumentMapper        documentMapper;
+    private final SecurityUtils         securityUtils;
 
     @Value("${app.upload.dir:uploads}")
     String uploadDir;
@@ -56,6 +57,11 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     public DocumentDto uploadDocument(DocumentDto documentDto) {
+
+        // ✅ ADMIN ne peut uploader que dans ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(documentDto.getAssociationId());
+        }
 
         AssociationEntity association = associationRepository.findById(documentDto.getAssociationId())
                 .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, documentDto.getAssociationId()));
@@ -84,43 +90,39 @@ public class DocumentServiceImpl implements DocumentService {
     }
 
     @Override
-    public DocumentDto uploadFile(MultipartFile file, Long associationId, String typeDocument, Long uploadeParId, Long memberId) {
+    public DocumentDto uploadFile(MultipartFile file, Long associationId, String typeDocument,
+                                  Long uploadeParId, Long memberId) {
 
-        /* Vérification association */
+        // ✅ ADMIN ne peut uploader que dans ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(associationId);
+        }
+
         AssociationEntity association = associationRepository.findById(associationId)
                 .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, associationId));
 
-        /* Nom original et extension */
         String nomOriginal = file.getOriginalFilename();
         String extension = "";
         if (nomOriginal != null && nomOriginal.contains(".")) {
             extension = nomOriginal.substring(nomOriginal.lastIndexOf(".")).toUpperCase();
         }
 
-        /* Nom unique pour éviter les collisions */
         String nomFichier = UUID.randomUUID() + "_" + nomOriginal;
 
-        /* Création du dossier si nécessaire */
         try {
             Path dossier = Paths.get(uploadDir);
-            if (!Files.exists(dossier)) {
-                Files.createDirectories(dossier);
-            }
+            if (!Files.exists(dossier)) Files.createDirectories(dossier);
 
-            /* Sauvegarde physique du fichier */
             Path cheminFichier = dossier.resolve(nomFichier);
             Files.copy(file.getInputStream(), cheminFichier, StandardCopyOption.REPLACE_EXISTING);
 
-            /* Détermination du format */
             FormatFichier formatFichier = detecterFormat(extension);
 
-            /* Détermination du type */
             TypeDocument type = TypeDocument.AUTRE;
             if (typeDocument != null) {
                 try { type = TypeDocument.valueOf(typeDocument); } catch (IllegalArgumentException ignored) {}
             }
 
-            /* Construction de l'entité */
             DocumentEntity entity = DocumentEntity.builder()
                     .nomFichier(nomFichier)
                     .nomOriginal(nomOriginal)
@@ -134,14 +136,12 @@ public class DocumentServiceImpl implements DocumentService {
                     .association(association)
                     .build();
 
-            /* Rattachement optionnel utilisateur */
             if (uploadeParId != null) {
                 UserEntity uploadePar = userRepository.findById(uploadeParId)
                         .orElseThrow(() -> new ResourceNotFoundException(USER, uploadeParId));
                 entity.setUploadePar(uploadePar);
             }
 
-            /* Rattachement optionnel membre */
             if (memberId != null) {
                 MemberEntity member = memberRepository.findById(memberId)
                         .orElseThrow(() -> new ResourceNotFoundException(MEMBER, memberId));
@@ -161,19 +161,30 @@ public class DocumentServiceImpl implements DocumentService {
     @Override
     @Transactional(readOnly = true)
     public DocumentDto getDocumentById(Long id) {
-        DocumentDto documentDto = documentMapper.toDto(
-                documentRepository.findById(id)
-                        .orElseThrow(() -> new ResourceNotFoundException(DOCUMENT, id))
-        );
+
+        DocumentEntity entity = documentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(DOCUMENT, id));
+
+        // ✅ ADMIN et USER ne voient que les documents de leurs associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(entity.getAssociation().getId());
+        }
+
         log.info("getDocumentById end ok - id: {}", id);
-        return documentDto;
+        return documentMapper.toDto(entity);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<DocumentDto> getDocumentsByAssociation(Long associationId, Pageable pageable) {
+
         associationRepository.findById(associationId)
                 .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, associationId));
+
+        // ✅ ADMIN ne peut voir que les documents de ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(associationId);
+        }
 
         Page<DocumentDto> documents = documentRepository
                 .findAllByFilters(null, null, associationId, pageable)
@@ -185,8 +196,14 @@ public class DocumentServiceImpl implements DocumentService {
 
     @Override
     public DocumentDto deactivateDocument(Long id) {
+
         DocumentEntity entity = documentRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(DOCUMENT, id));
+
+        // ✅ ADMIN ne peut désactiver que dans ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(entity.getAssociation().getId());
+        }
 
         entity.setActif(false);
         DocumentEntity saved = documentRepository.save(entity);
@@ -194,15 +211,27 @@ public class DocumentServiceImpl implements DocumentService {
         return documentMapper.toDto(saved);
     }
 
-    /* Détecte le format depuis l'extension */
+    // -------------------------------------------------------------------------
+    // Helper privé
+    // -------------------------------------------------------------------------
+
+    private void checkAdminOwnsAssociation(Long associationId) {
+        UserEntity currentUser = securityUtils.getCurrentUser();
+        boolean owns = currentUser.getUserAssociationRoles().stream()
+                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
+        if (!owns) {
+            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        }
+    }
+
     private FormatFichier detecterFormat(String extension) {
         return switch (extension.replace(".", "").toUpperCase()) {
-            case "PDF"  -> FormatFichier.PDF;
+            case "PDF"         -> FormatFichier.PDF;
             case "DOC", "DOCX" -> FormatFichier.WORD;
             case "XLS", "XLSX" -> FormatFichier.EXCEL;
-            case "PNG"  -> FormatFichier.PNG;
+            case "PNG"         -> FormatFichier.PNG;
             case "JPG", "JPEG" -> FormatFichier.JPG;
-            default     -> FormatFichier.AUTRE;
+            default            -> FormatFichier.AUTRE;
         };
     }
 }

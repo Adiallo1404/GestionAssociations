@@ -1,12 +1,12 @@
 package gestionAssociations.repository;
 
 import com.querydsl.core.BooleanBuilder;
-import org.springframework.data.domain.Pageable;
 import gestionAssociations.dto.filter.AssociationFilter;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.QAssociationEntity;
 import io.micrometer.common.lang.NonNull;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
 import org.springframework.stereotype.Repository;
@@ -16,9 +16,7 @@ import java.util.List;
 import java.util.Optional;
 
 @Repository
-
 public interface AssociationRepository extends JpaRepository<AssociationEntity, Long>, QuerydslPredicateExecutor<AssociationEntity> {
-
 
     Optional<AssociationEntity> findByName(String name);
     List<AssociationEntity> findByCity(String city);
@@ -42,8 +40,12 @@ public interface AssociationRepository extends JpaRepository<AssociationEntity, 
             builder.and(QAssociationEntity.associationEntity.dateCreation.eq(filter.getDateCreation()));
         }
 
+        // ✅ Filtre par userId — ADMIN et USER ne voient que leurs associations
+        if (filter.getUserId() != null) {
+            builder.and(QAssociationEntity.associationEntity.userAssociationRoles.any()
+                    .user.id.eq(filter.getUserId()));
+        }
+
         return this.findAll(builder, pageable);
     }
-
 }
-

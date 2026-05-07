@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Set;
 
 @Data
 @Builder
@@ -34,4 +35,6 @@ public class CotisationFilter {
     Long associationId;
 
     Long memberId;
+
+    Set<Long> associationIds;
 }

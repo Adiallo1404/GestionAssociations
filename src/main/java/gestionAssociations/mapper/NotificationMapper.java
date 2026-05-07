@@ -11,6 +11,7 @@ public interface NotificationMapper {
 
     @Mapping(source = "association.id", target = "associationId")
     @Mapping(source = "destinataire.id", target = "destinataireId")
+    @Mapping(source = "dateCreation", target = "dateCreation")
     @Mapping(source = "member.id", target = "memberId")
     NotificationDto toDto(NotificationEntity entity);
 

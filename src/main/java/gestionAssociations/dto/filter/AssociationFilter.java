@@ -19,4 +19,6 @@ public class AssociationFilter {
     String city;
 
     LocalDateTime dateCreation;
+
+    Long userId;
 }

@@ -25,6 +25,9 @@ public class CotisationDto {
     @Positive(message = "Le montant doit être strictement positif")
     BigDecimal montant;
 
+    @Size(max = 10, message = "La devise ne peut pas dépasser 10 caractères")
+    String devise;
+
     @NotNull(message = "Le statut est obligatoire")
     StatutCotisation statut;
 

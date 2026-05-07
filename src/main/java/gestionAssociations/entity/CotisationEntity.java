@@ -29,6 +29,9 @@ public class CotisationEntity {
     @Column(nullable = false, precision = 10, scale = 2)
     BigDecimal montant;
 
+    @Column(name = "devise", length = 10)
+    String devise;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
@@ -36,6 +39,7 @@ public class CotisationEntity {
 
     @Column(name = "periode_debut")
     LocalDate periodeDebut;
+
     @Column(name = "periode_fin")
     LocalDate periodeFin;
 

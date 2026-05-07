@@ -11,6 +11,7 @@ public interface CotisationMapper {
 
     @Mapping(source = "association.id", target = "associationId")
     @Mapping(source = "member.id", target = "memberId")
+    @Mapping(source = "devise",         target = "devise")
     CotisationDto toDto(CotisationEntity entity);
 
     @Mapping(target = "association", ignore = true)

@@ -26,6 +26,31 @@ public class UserController {
 
     final UserService userService;
 
+    // ✅ NOUVEAU — GET /v1/users/me — USER voit son propre profil
+    @Operation(summary = "Récupérer mon profil")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Profil récupéré"),
+            @ApiResponse(responseCode = "401", description = "Non authentifié")
+    })
+    @GetMapping(value = "/me", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.OK)
+    public UserDto getMyProfile() {
+        return userService.getMyProfile();
+    }
+
+    // ✅ NOUVEAU — PUT /v1/users/me — USER modifie son propre profil
+    @Operation(summary = "Mettre à jour mon profil")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Profil mis à jour"),
+            @ApiResponse(responseCode = "400", description = "Requête invalide"),
+            @ApiResponse(responseCode = "401", description = "Non authentifié")
+    })
+    @PutMapping(value = "/me", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.OK)
+    public UserDto updateMyProfile(@Valid @RequestBody UserDto dto) {
+        return userService.updateMyProfile(dto);
+    }
+
     @Operation(summary = "Créer un utilisateur")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Utilisateur créé"),
@@ -103,7 +128,6 @@ public class UserController {
             @Parameter(description = "Prénom") @RequestParam(value = "firstName", required = false) String firstName,
             @Parameter(description = "Nom") @RequestParam(value = "lastName", required = false) String lastName,
             @Parameter(description = "Actif") @RequestParam(value = "active", required = false) Boolean active,
-            @Parameter(description = "Rôle global") @RequestParam(value = "globalRole", required = false) String globalRole,
             @Parameter(description = "ID de l'association") @RequestParam(value = "associationId", required = false) Long associationId,
             @Parameter(description = "Nom du rôle dans l'association") @RequestParam(value = "roleName", required = false) String roleName,
             @Parameter(hidden = true) Pageable pageable) {

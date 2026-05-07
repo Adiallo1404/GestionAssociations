@@ -5,11 +5,13 @@ import gestionAssociations.dto.filter.CotisationFilter;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.CotisationEntity;
 import gestionAssociations.entity.MemberEntity;
+import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.CotisationMapper;
 import gestionAssociations.repository.AssociationRepository;
 import gestionAssociations.repository.CotisationRepository;
 import gestionAssociations.repository.MemberRepository;
+import gestionAssociations.security.SecurityUtils;
 import gestionAssociations.services.CotisationService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +23,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -29,20 +33,24 @@ import java.math.BigDecimal;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class CotisationServiceImpl implements CotisationService {
 
-    static final String COTISATION = "Cotisation";
+    static final String COTISATION  = "Cotisation";
     static final String ASSOCIATION = "Association";
-    static final String MEMBER = "Member";
+    static final String MEMBER      = "Member";
 
-    final CotisationRepository cotisationRepository;
+    final CotisationRepository  cotisationRepository;
     final AssociationRepository associationRepository;
-    final MemberRepository memberRepository;
-    final CotisationMapper cotisationMapper;
+    final MemberRepository      memberRepository;
+    final CotisationMapper      cotisationMapper;
+    final SecurityUtils         securityUtils;
 
-    /** Création d'une cotisation */
     @Override
     public CotisationDto createCotisation(CotisationDto dto) {
 
-        // Validations métier croisées (non couvertes par Bean Validation)
+        // ✅ ADMIN ne peut créer que dans ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(dto.getAssociationId());
+        }
+
         validatePeriode(dto);
         validateMontant(dto.getMontant());
 
@@ -55,30 +63,28 @@ public class CotisationServiceImpl implements CotisationService {
 
         CotisationEntity saved = cotisationRepository.save(entity);
         log.info("createCotisation ok - id: {}, montant: {}", saved.getId(), saved.getMontant());
-
         return cotisationMapper.toDto(saved);
     }
 
-    /** Mise à jour partielle d'une cotisation */
     @Override
     public CotisationDto updateCotisation(Long id, CotisationDto dto) {
+
         CotisationEntity existing = getCotisationOrThrow(id);
 
-        // Interdire le changement de membre : une cotisation reste liée à son membre d'origine
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(existing.getAssociation().getId());
+        }
+
         if (dto.getMemberId() != null
                 && !dto.getMemberId().equals(existing.getMember().getId())) {
             throw new IllegalArgumentException(
                     "Le membre d'une cotisation ne peut pas être modifié après création");
         }
 
-        // Mise à jour des champs modifiables
-        if (dto.getMontant() != null) {
-            validateMontant(dto.getMontant());
-            existing.setMontant(dto.getMontant());
-        }
-        if (dto.getStatut()   != null) existing.setStatut(dto.getStatut());
+        if (dto.getMontant()           != null) { validateMontant(dto.getMontant()); existing.setMontant(dto.getMontant()); }
+        if (dto.getDevise()            != null) existing.setDevise(dto.getDevise());   // ← ajout
+        if (dto.getStatut()            != null) existing.setStatut(dto.getStatut());
         if (dto.getPeriodeDebut() != null || dto.getPeriodeFin() != null) {
-            // On recalcule avec les valeurs fusionnées avant validation
             CotisationDto merged = buildMergedDto(existing, dto);
             validatePeriode(merged);
             if (dto.getPeriodeDebut() != null) existing.setPeriodeDebut(dto.getPeriodeDebut());
@@ -87,55 +93,78 @@ public class CotisationServiceImpl implements CotisationService {
         if (dto.getDateEcheance()      != null) existing.setDateEcheance(dto.getDateEcheance());
         if (dto.getMontantPenalite()   != null) existing.setMontantPenalite(dto.getMontantPenalite());
         if (dto.getReferencePaiement() != null) existing.setReferencePaiement(dto.getReferencePaiement());
-        if (dto.getAssociationId()     != null) {
-            existing.setAssociation(getAssociationOrThrow(dto.getAssociationId()));
-        }
+        if (dto.getAssociationId()     != null) existing.setAssociation(getAssociationOrThrow(dto.getAssociationId()));
 
-        // Pas de save() — l'entité est managée par JPA : le dirty checking fait le travail
         log.info("updateCotisation ok - id: {}", id);
         return cotisationMapper.toDto(existing);
     }
 
-    /** Récupération par ID */
     @Override
     @Transactional(readOnly = true)
     public CotisationDto getCotisationById(Long id) {
+
         CotisationEntity entity = getCotisationOrThrow(id);
+
+        // ✅ ADMIN vérifie son association, USER vérifie que c'est sa cotisation
+        if (!securityUtils.isSuperAdmin()) {
+            if (securityUtils.isUser()) {
+                checkUserOwnsCotisation(entity);
+            } else {
+                checkAdminOwnsAssociation(entity.getAssociation().getId());
+            }
+        }
+
         log.info("getCotisationById ok - id: {}", id);
         return cotisationMapper.toDto(entity);
     }
 
-    /** Suppression d'une cotisation */
     @Override
     public CotisationDto deleteCotisation(Long id) {
+
         CotisationEntity entity = getCotisationOrThrow(id);
+
+        // ✅ ADMIN ne peut supprimer que dans ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(entity.getAssociation().getId());
+        }
+
         CotisationDto deletedDto = cotisationMapper.toDto(entity);
         cotisationRepository.delete(entity);
         log.info("deleteCotisation ok - id: {}", id);
         return deletedDto;
     }
 
-    /** Recherche paginée avec filtres */
     @Override
     @Transactional(readOnly = true)
     public Page<CotisationDto> getCotisationsByFilters(CotisationFilter filter, Pageable pageable) {
+
+        if (!securityUtils.isSuperAdmin()) {
+            UserEntity currentUser = securityUtils.getCurrentUser();
+
+            if (securityUtils.isUser()) {
+                // ✅ USER ne voit que ses propres cotisations
+                filter.setMemberId(currentUser.getId());
+            } else {
+                // ✅ ADMIN ne voit que les cotisations de ses associations
+                Set<Long> associationIds = currentUser.getUserAssociationRoles().stream()
+                        .map(uar -> uar.getAssociation().getId())
+                        .collect(Collectors.toSet());
+                filter.setAssociationIds(associationIds);
+            }
+        }
+
         Page<CotisationDto> dtos = cotisationRepository
                 .findAllByFilters(filter, pageable)
                 .map(c -> {
-                    if (c.getMember() != null) {
-                        c.getMember().getFirstName();
-                    }
+                    if (c.getMember() != null) c.getMember().getFirstName();
                     return cotisationMapper.toDto(c);
                 });
 
-        log.info("getCotisationsByFilters ok - filter: {}, total: {}",
-                filter, dtos.getTotalElements());
+        log.info("getCotisationsByFilters ok - total: {}", dtos.getTotalElements());
         return dtos;
     }
 
-    // -------------------------------------------------------------------------
     // Validations métier
-    // -------------------------------------------------------------------valida
 
     private void validatePeriode(CotisationDto dto) {
         if (dto.getPeriodeDebut() != null && dto.getPeriodeFin() != null
@@ -151,14 +180,32 @@ public class CotisationServiceImpl implements CotisationService {
         }
     }
 
-    /** Construit un DTO fusionné existing + patch pour revalider les périodes */
     private CotisationDto buildMergedDto(CotisationEntity existing, CotisationDto patch) {
         return CotisationDto.builder()
-                .periodeDebut(patch.getPeriodeDebut() != null
-                        ? patch.getPeriodeDebut() : existing.getPeriodeDebut())
-                .periodeFin(patch.getPeriodeFin() != null
-                        ? patch.getPeriodeFin() : existing.getPeriodeFin())
+                .periodeDebut(patch.getPeriodeDebut() != null ? patch.getPeriodeDebut() : existing.getPeriodeDebut())
+                .periodeFin(patch.getPeriodeFin()     != null ? patch.getPeriodeFin()   : existing.getPeriodeFin())
                 .build();
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers privés
+    // -------------------------------------------------------------------------
+
+    private void checkAdminOwnsAssociation(Long associationId) {
+        UserEntity currentUser = securityUtils.getCurrentUser();
+        boolean owns = currentUser.getUserAssociationRoles().stream()
+                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
+        if (!owns) {
+            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        }
+    }
+
+    private void checkUserOwnsCotisation(CotisationEntity cotisation) {
+        Long currentUserId = securityUtils.getCurrentUserId();
+        if (cotisation.getMember() == null
+                || !cotisation.getMember().getId().equals(currentUserId)) {
+            throw new SecurityException("Accès refusé : ce n'est pas votre cotisation");
+        }
     }
 
     private CotisationEntity getCotisationOrThrow(Long id) {

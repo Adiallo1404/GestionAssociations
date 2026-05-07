@@ -6,6 +6,9 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 public interface NotificationService {
 
     NotificationDto createNotification(@Valid NotificationDto notificationDto);
@@ -16,5 +19,10 @@ public interface NotificationService {
 
     NotificationDto deleteNotification(Long id);
 
-    Page<NotificationDto> getNotificationsByFilters(Long destinataireId, Long associationId, NotificationEntity.StatutNotification statut, NotificationEntity.TypeNotification typeNotification, Pageable pageable);
+    List<NotificationDto> getLatestUnreadNotifications(LocalDateTime lastDate);
+
+    List<NotificationDto> getLatestUnreadNotifications();
+
+    Page<NotificationDto> getNotificationsByFilters(Long destinataireId, Long associationId, NotificationEntity.StatutNotification statut, NotificationEntity.TypeNotification typeNotification, Pageable pageable
+    );
 }

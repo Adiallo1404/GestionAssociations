@@ -67,6 +67,11 @@ public class UserEntity {
     @Builder.Default
     private List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
 
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "member_id", foreignKey = @ForeignKey(name = "fk_user_member"))
+    private MemberEntity member;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "global_role", length = 50, nullable = false)
     private GlobalRole globalRole;

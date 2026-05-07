@@ -3,10 +3,12 @@ package gestionAssociations.services.impl;
 import gestionAssociations.dto.CotisationConfigDto;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.CotisationConfigEntity;
+import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.CotisationConfigMapper;
 import gestionAssociations.repository.AssociationRepository;
 import gestionAssociations.repository.CotisationConfigRepository;
+import gestionAssociations.security.SecurityUtils;
 import gestionAssociations.services.CotisationConfigService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -23,51 +25,56 @@ import org.springframework.transaction.annotation.Transactional;
 public class CotisationConfigServiceImpl implements CotisationConfigService {
 
     static final String COTISATION_CONFIG = "CotisationConfig";
-    static final String ASSOCIATION = "Association";
+    static final String ASSOCIATION       = "Association";
 
     final CotisationConfigRepository cotisationConfigRepository;
-    final AssociationRepository associationRepository;
-    final CotisationConfigMapper cotisationConfigMapper;
+    final AssociationRepository      associationRepository;
+    final CotisationConfigMapper     cotisationConfigMapper;
+    final SecurityUtils              securityUtils; // ✅ AJOUTÉ
 
     @Override
-    public CotisationConfigDto createConfig(CotisationConfigDto cotisationConfigDto) {
+    public CotisationConfigDto createConfig(CotisationConfigDto dto) {
 
-        // ✅ Vérification si une config existe déjà pour cette association
-        if (cotisationConfigRepository.findByAssociationId(cotisationConfigDto.getAssociationId()).isPresent()) {
-            throw new IllegalArgumentException(
-                    "Une configuration existe déjà pour l'association id=" + cotisationConfigDto.getAssociationId()
-            );
+        // ✅ ADMIN ne peut créer que pour ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(dto.getAssociationId());
         }
 
-        AssociationEntity association = associationRepository.findById(cotisationConfigDto.getAssociationId())
-                .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, cotisationConfigDto.getAssociationId()));
+        if (cotisationConfigRepository.findByAssociationId(dto.getAssociationId()).isPresent()) {
+            throw new IllegalArgumentException(
+                    "Une configuration existe déjà pour l'association id=" + dto.getAssociationId());
+        }
 
-        CotisationConfigEntity entity = cotisationConfigMapper.toEntity(cotisationConfigDto);
+        AssociationEntity association = associationRepository.findById(dto.getAssociationId())
+                .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, dto.getAssociationId()));
+
+        CotisationConfigEntity entity = cotisationConfigMapper.toEntity(dto);
         entity.setAssociation(association);
 
         CotisationConfigEntity saved = cotisationConfigRepository.save(entity);
-
-        log.info("createConfig end ok - id: {}, associationId: {}", saved.getId(), saved.getAssociation().getId());
-
+        log.info("createConfig ok - id: {}, associationId: {}", saved.getId(), saved.getAssociation().getId());
         return cotisationConfigMapper.toDto(saved);
     }
 
     @Override
-    public CotisationConfigDto updateConfig(Long associationId, CotisationConfigDto cotisationConfigDto) {
+    public CotisationConfigDto updateConfig(Long associationId, CotisationConfigDto dto) {
 
-        CotisationConfigEntity existingConfig = cotisationConfigRepository.findByAssociationId(associationId)
+        // ✅ ADMIN ne peut modifier que ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(associationId);
+        }
+
+        CotisationConfigEntity existing = cotisationConfigRepository.findByAssociationId(associationId)
                 .orElseThrow(() -> new ResourceNotFoundException(COTISATION_CONFIG, associationId));
 
-        existingConfig.setMontantDefaut(cotisationConfigDto.getMontantDefaut());
-        existingConfig.setPeriodicite(cotisationConfigDto.getPeriodicite());
-        existingConfig.setJourLimitePaiement(cotisationConfigDto.getJourLimitePaiement());
-        existingConfig.setPenaliteRetard(cotisationConfigDto.getPenaliteRetard());
-        existingConfig.setDelaiRappelJours(cotisationConfigDto.getDelaiRappelJours());
+        existing.setMontantDefaut(dto.getMontantDefaut());
+        existing.setPeriodicite(dto.getPeriodicite());
+        existing.setJourLimitePaiement(dto.getJourLimitePaiement());
+        existing.setPenaliteRetard(dto.getPenaliteRetard());
+        existing.setDelaiRappelJours(dto.getDelaiRappelJours());
 
-        CotisationConfigEntity updated = cotisationConfigRepository.save(existingConfig);
-
-        log.info("updateConfig end ok - id: {}, associationId: {}", updated.getId(), associationId);
-
+        CotisationConfigEntity updated = cotisationConfigRepository.save(existing);
+        log.info("updateConfig ok - id: {}, associationId: {}", updated.getId(), associationId);
         return cotisationConfigMapper.toDto(updated);
     }
 
@@ -75,25 +82,43 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     @Transactional(readOnly = true)
     public CotisationConfigDto getConfigByAssociation(Long associationId) {
 
-        CotisationConfigDto cotisationConfigDto = cotisationConfigMapper.toDto(
+        // ✅ ADMIN ne peut voir que ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(associationId);
+        }
+
+        CotisationConfigDto dto = cotisationConfigMapper.toDto(
                 cotisationConfigRepository.findByAssociationId(associationId)
-                        .orElseThrow(() -> new ResourceNotFoundException(COTISATION_CONFIG, associationId))
-        );
+                        .orElseThrow(() -> new ResourceNotFoundException(COTISATION_CONFIG, associationId)));
 
-        log.info("getConfigByAssociation end ok - associationId: {}", associationId);
-
-        return cotisationConfigDto;
+        log.info("getConfigByAssociation ok - associationId: {}", associationId);
+        return dto;
     }
 
     @Override
     public CotisationConfigDto deleteConfig(Long associationId) {
 
+        // ✅ ADMIN ne peut supprimer que ses associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(associationId);
+        }
+
         CotisationConfigDto deletedConfig = getConfigByAssociation(associationId);
-
         cotisationConfigRepository.deleteByAssociationId(associationId);
-
-        log.info("deleteConfig end ok - associationId: {}", associationId);
-
+        log.info("deleteConfig ok - associationId: {}", associationId);
         return deletedConfig;
+    }
+
+    // -------------------------------------------------------------------------
+    // Helper privé
+    // -------------------------------------------------------------------------
+
+    private void checkAdminOwnsAssociation(Long associationId) {
+        UserEntity currentUser = securityUtils.getCurrentUser();
+        boolean owns = currentUser.getUserAssociationRoles().stream()
+                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
+        if (!owns) {
+            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        }
     }
 }

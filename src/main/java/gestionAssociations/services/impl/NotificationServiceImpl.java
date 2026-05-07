@@ -1,17 +1,12 @@
 package gestionAssociations.services.impl;
 
 import gestionAssociations.dto.NotificationDto;
-import gestionAssociations.entity.AssociationEntity;
-import gestionAssociations.entity.MemberEntity;
-import gestionAssociations.entity.NotificationEntity;
-import gestionAssociations.entity.UserEntity;
+import gestionAssociations.entity.*;
 import gestionAssociations.exception.ForbiddenActionException;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.NotificationMapper;
-import gestionAssociations.repository.AssociationRepository;
-import gestionAssociations.repository.MemberRepository;
-import gestionAssociations.repository.NotificationRepository;
-import gestionAssociations.repository.UserRepository;
+import gestionAssociations.repository.*;
+import gestionAssociations.security.SecurityUtils;
 import gestionAssociations.services.NotificationService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +18,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -37,87 +35,98 @@ public class NotificationServiceImpl implements NotificationService {
     static final String MEMBER       = "Member";
 
     NotificationRepository notificationRepository;
-    AssociationRepository  associationRepository;
-    UserRepository         userRepository;
-    MemberRepository       memberRepository;
-    NotificationMapper     notificationMapper;
+    AssociationRepository associationRepository;
+    UserRepository userRepository;
+    MemberRepository memberRepository;
+    NotificationMapper notificationMapper;
+    SecurityUtils securityUtils;
 
-    /* Création d'une notification avec résolution des entités liées */
+    // CREATE
+
     @Override
     public NotificationDto createNotification(NotificationDto dto) {
 
-        /* Résolution des entités obligatoires */
+        if (!securityUtils.isAdminOrSuperAdmin()) {
+            throw new SecurityException("Accès refusé : seul un ADMIN peut créer une notification");
+        }
+
         if (dto.getAssociationId() == null || dto.getDestinataireId() == null) {
             throw new IllegalArgumentException("AssociationId and DestinataireId are required");
         }
+
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(dto.getAssociationId());
+        }
+
         AssociationEntity association = getAssociationOrThrow(dto.getAssociationId());
         UserEntity destinataire = getUserOrThrow(dto.getDestinataireId());
 
-        /* Mapping et rattachement des entités */
         NotificationEntity entity = notificationMapper.toEntity(dto);
         entity.setAssociation(association);
         entity.setDestinataire(destinataire);
 
-        /* Rattachement optionnel du membre concerné */
         if (dto.getMemberId() != null) {
-            MemberEntity member = getMemberOrThrow(dto.getMemberId());
-            entity.setMember(member);
-        }
-
-        if (dto.getMemberId() != null) {
-            MemberEntity member = getMemberOrThrow(dto.getMemberId());
-            entity.setMember(member);
+            entity.setMember(getMemberOrThrow(dto.getMemberId()));
         }
 
         NotificationEntity saved = notificationRepository.save(entity);
 
-        log.info("createNotification ok - id: {}, destinataireId: {}, associationId: {}",
-                saved.getId(), destinataire.getId(), association.getId());
+        log.info("createNotification ok - id: {}", saved.getId());
 
         return notificationMapper.toDto(saved);
-
     }
 
-    /* Récupération d'une notification par son identifiant */
+    // READ ONE
+
     @Override
     @Transactional(readOnly = true)
     public NotificationDto getNotificationById(Long id) {
 
-        NotificationDto dto = notificationMapper.toDto(getNotificationOrThrow(id));
+        NotificationEntity entity = getNotificationOrThrow(id);
 
-        log.info("getNotificationById ok - id: {}", id);
+        if (securityUtils.isUser()) {
+            checkUserOwnsNotification(entity);
+        } else if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(entity.getAssociation().getId());
+        }
 
-        return dto;
+        return notificationMapper.toDto(entity);
     }
 
-    /* Marquage d'une notification comme lue avec horodatage */
+    // MARK AS READ
+
     @Override
     public NotificationDto markAsRead(Long id) {
 
         NotificationEntity entity = getNotificationOrThrow(id);
+
+        if (securityUtils.isUser()) {
+            checkUserOwnsNotification(entity);
+        } else if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(entity.getAssociation().getId());
+        }
 
         if (entity.getStatut() != NotificationEntity.StatutNotification.LUE) {
             entity.setStatut(NotificationEntity.StatutNotification.LUE);
             entity.setDateLecture(LocalDateTime.now());
         }
 
-        /* Mise à jour du statut et de la date de lecture */
-        entity.setStatut(NotificationEntity.StatutNotification.LUE);
-        entity.setDateLecture(LocalDateTime.now());
-
-        NotificationEntity updated = notificationRepository.save(entity);
-
-        log.info("markAsRead ok - id: {}, dateLecture: {}", updated.getId(), updated.getDateLecture());
-
-        return notificationMapper.toDto(updated);
+        return notificationMapper.toDto(notificationRepository.save(entity));
     }
 
-    /* Suppression d'une notification après récupération pour retour */
+    // DELETE
     @Override
     public NotificationDto deleteNotification(Long id) {
 
         NotificationEntity entity = getNotificationOrThrow(id);
-        NotificationDto deletedDto = notificationMapper.toDto(entity);
+
+        if (!securityUtils.isAdminOrSuperAdmin()) {
+            throw new SecurityException("Accès refusé : seul un ADMIN peut supprimer une notification");
+        }
+
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(entity.getAssociation().getId());
+        }
 
         if (entity.getTypeNotification() == NotificationEntity.TypeNotification.RAPPEL_ECHEANCE) {
             throw new ForbiddenActionException("Cannot delete urgent notification");
@@ -125,30 +134,107 @@ public class NotificationServiceImpl implements NotificationService {
 
         notificationRepository.delete(entity);
 
-        log.info("deleteNotification ok - id: {}", id);
-
-        return deletedDto;
+        return notificationMapper.toDto(entity);
     }
 
-    /* Recherche paginée avec filtres dynamiques QueryDSL */
+    // 🔔 POLLING SIMPLE (FIRST LOAD)
+
     @Override
     @Transactional(readOnly = true)
-    public Page<NotificationDto> getNotificationsByFilters(Long destinataireId, Long associationId,
-                                                           NotificationEntity.StatutNotification statut,
-                                                           NotificationEntity.TypeNotification typeNotification,
-                                                           Pageable pageable) {
+    public List<NotificationDto> getLatestUnreadNotifications() {
 
-        Page<NotificationDto> dtos = notificationRepository
-                .findAllByFilters(destinataireId, associationId, statut, typeNotification, pageable)
-                .map(notificationMapper::toDto);
+        Long userId = securityUtils.getCurrentUserId();
 
-        log.info("getNotificationsByFilters ok - destinataireId: {}, associationId: {}, statut: {}, type: {}, total: {}",
-                destinataireId, associationId, statut, typeNotification, dtos.getTotalElements());
+        List<NotificationEntity> notifications =
+                notificationRepository.findLatestUnreadWithFilters(userId, null);
 
-        return dtos;
+        return notifications.stream()
+                .map(notificationMapper::toDto)
+                .toList();
     }
 
-    /* ───────────── helpers privés ───────────── */
+    // 🔔 POLLING INTELLIGENT (NEW DATA ONLY)
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<NotificationDto> getLatestUnreadNotifications(LocalDateTime lastDate) {
+
+        Long userId = securityUtils.getCurrentUserId();
+
+        List<NotificationEntity> notifications =
+                notificationRepository.findLatestUnreadWithFilters(userId, lastDate);
+
+        return notifications.stream()
+                .map(notificationMapper::toDto)
+                .toList();
+    }
+
+    // FILTERS
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<NotificationDto> getNotificationsByFilters(
+            Long destinataireId,
+            Long associationId,
+            NotificationEntity.StatutNotification statut,
+            NotificationEntity.TypeNotification typeNotification,
+            Pageable pageable) {
+
+        Long filteredDestinataireId = destinataireId;
+        Long filteredAssociationId = associationId;
+        Set<Long> filteredAssociationIds = null;
+
+        if (!securityUtils.isSuperAdmin()) {
+
+            if (securityUtils.isUser()) {
+                filteredDestinataireId = securityUtils.getCurrentUserId();
+            } else {
+                UserEntity currentUser = securityUtils.getCurrentUser();
+
+                if (filteredAssociationId != null) {
+                    checkAdminOwnsAssociation(filteredAssociationId);
+                } else {
+                    filteredAssociationIds = currentUser.getUserAssociationRoles()
+                            .stream()
+                            .map(uar -> uar.getAssociation().getId())
+                            .collect(Collectors.toSet());
+                }
+            }
+        }
+
+        return notificationRepository
+                .findAllByFilters(
+                        filteredDestinataireId,
+                        filteredAssociationId,
+                        filteredAssociationIds,
+                        statut,
+                        typeNotification,
+                        pageable
+                )
+                .map(notificationMapper::toDto);
+    }
+
+    // HELPERS
+
+    private void checkAdminOwnsAssociation(Long associationId) {
+        UserEntity user = securityUtils.getCurrentUser();
+
+        boolean owns = user.getUserAssociationRoles()
+                .stream()
+                .anyMatch(r -> r.getAssociation().getId().equals(associationId));
+
+        if (!owns) {
+            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        }
+    }
+
+    private void checkUserOwnsNotification(NotificationEntity notification) {
+        Long userId = securityUtils.getCurrentUserId();
+
+        if (!notification.getDestinataire().getId().equals(userId)) {
+            throw new SecurityException("Accès refusé : ce n'est pas votre notification");
+        }
+    }
 
     private NotificationEntity getNotificationOrThrow(Long id) {
         return notificationRepository.findById(id)

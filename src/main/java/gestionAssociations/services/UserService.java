@@ -21,5 +21,9 @@ public interface UserService {
 
     Page<UserDto> searchUsers(UserFilter filter, Pageable pageable);
 
+    UserDto getMyProfile();
+
+    UserDto updateMyProfile(@Valid UserDto userDto);
+
     void changePassword(Long userId, String newPassword);
 }

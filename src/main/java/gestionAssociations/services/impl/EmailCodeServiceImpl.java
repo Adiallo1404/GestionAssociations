@@ -95,7 +95,7 @@ public class EmailCodeServiceImpl implements EmailCodeService {
     }
 
     private String generateRandomCode() {
-        Random random = new Random();
+        java.security.SecureRandom random = new java.security.SecureRandom();
         int code = random.nextInt((int) Math.pow(10, CODE_LENGTH));
         return String.format("%0" + CODE_LENGTH + "d", code);
     }

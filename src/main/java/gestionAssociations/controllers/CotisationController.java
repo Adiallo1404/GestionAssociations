@@ -1,4 +1,4 @@
-package gestionAssociations.controller;
+package gestionAssociations.controllers;
 
 import gestionAssociations.dto.CotisationDto;
 import gestionAssociations.dto.filter.CotisationFilter;

@@ -20,14 +20,10 @@ import java.util.Optional;
 public interface MemberRepository extends JpaRepository<MemberEntity, Long>, QuerydslPredicateExecutor<MemberEntity> {
 
     List<MemberEntity> findByActiveTrue();
-
     List<MemberEntity> findByAssociationId(Long associationId);
-
     Optional<MemberEntity> findByEmail(String email);
-
     List<MemberEntity> findByAssociationIdAndActiveTrue(Long associationId);
 
-    // ✅ AJOUT : charge l'association en même temps (évite LazyInitializationException)
     @Query("SELECT m FROM MemberEntity m LEFT JOIN FETCH m.association WHERE m.id = :id")
     Optional<MemberEntity> findByIdWithAssociation(@Param("id") Long id);
 
@@ -54,6 +50,10 @@ public interface MemberRepository extends JpaRepository<MemberEntity, Long>, Que
 
         if (filter.getMembershipDate() != null)
             builder.and(QMemberEntity.memberEntity.membershipDate.eq(filter.getMembershipDate()));
+
+        if (filter.getAssociationIds() != null && !filter.getAssociationIds().isEmpty()) {
+            builder.and(QMemberEntity.memberEntity.association.id.in(filter.getAssociationIds()));
+        }
 
         return this.findAll(builder, pageable);
     }

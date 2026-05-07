@@ -14,7 +14,6 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
-import org.springframework.stereotype.Service;
 
 @Service
 public class JwtService {
@@ -34,8 +33,22 @@ public class JwtService {
         return claimsResolver.apply(claims);
     }
 
+    // génère un token sans claims supplémentaires
     public String generateToken(UserDetails userDetails) {
         return generateToken(new HashMap<>(), userDetails);
+    }
+
+    // ✅ génère un token avec globalRole ET userId inclus
+    public String generateToken(UserDetails userDetails, String globalRole) {
+        Map<String, Object> extraClaims = new HashMap<>();
+        extraClaims.put("globalRole", globalRole);
+
+        // ✅ Ajout de l'id utilisateur dans le token
+        if (userDetails instanceof CustomUserDetails customUser) {
+            extraClaims.put("userId", customUser.getUser().getId());
+        }
+
+        return generateToken(extraClaims, userDetails);
     }
 
     public String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
@@ -53,7 +66,6 @@ public class JwtService {
         return username.equals(userDetails.getUsername()) && !isTokenExpired(token);
     }
 
-    // ✅ public pour pouvoir l'utiliser dans AuthController
     public boolean isTokenExpired(String token) {
         return extractExpiration(token).before(new Date());
     }

@@ -12,11 +12,11 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
-import org.springframework.web.cors.CorsConfiguration;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
@@ -38,7 +38,6 @@ public class SecurityConfiguration {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-
                 .authorizeHttpRequests(auth -> {
 
                     if (swaggerEnabled) {
@@ -46,29 +45,144 @@ public class SecurityConfiguration {
                     }
 
                     auth
-                            // ✅ AUTH
+                            // ✅ AUTH — public
                             .requestMatchers("/api/auth/**").permitAll()
+
+                            // ✅ CALENDRIER iCal — flux public (Google Calendar n'envoie pas de JWT)
+                            .requestMatchers(HttpMethod.GET, "/v1/calendar/feed/**").permitAll()
+
+                            // ✅ CALENDRIER — token et rotation (authentifié)
+                            .requestMatchers("/v1/calendar/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             // ✅ ASSOCIATIONS
                             .requestMatchers(HttpMethod.GET, "/v1/associations/**")
-                            .hasAnyRole("ADMIN", "SUPER_ADMIN", "USER")
-
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.POST, "/v1/associations/**")
-                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
-
+                            .hasRole("SUPER_ADMIN")
                             .requestMatchers(HttpMethod.PUT, "/v1/associations/**")
                             .hasAnyRole("ADMIN", "SUPER_ADMIN")
-
                             .requestMatchers(HttpMethod.DELETE, "/v1/associations/**")
                             .hasRole("SUPER_ADMIN")
 
-                            // ✅ TEST TEMPORAIRE (à enlever après)
-                            // .requestMatchers("/v1/associations/**").permitAll()
+                            // ✅ UTILISATEURS
+                            .requestMatchers(HttpMethod.GET, "/v1/users/me")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT, "/v1/users/me")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.GET, "/v1/users/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/users/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT, "/v1/users/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/users/**")
+                            .hasRole("SUPER_ADMIN")
 
-                            // 🔒 tout le reste
+                            // ✅ RÔLES
+                            .requestMatchers(HttpMethod.GET, "/v1/roles/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/roles/**")
+                            .hasRole("SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT, "/v1/roles/**")
+                            .hasRole("SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/roles/**")
+                            .hasRole("SUPER_ADMIN")
+
+                            // ✅ USER-ASSOCIATION-ROLES
+                            .requestMatchers(HttpMethod.GET, "/v1/user-association-roles/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/user-association-roles/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT, "/v1/user-association-roles/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/user-association-roles/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ COTISATION CONFIG
+                            .requestMatchers(HttpMethod.GET, "/v1/cotisation-configs/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/cotisation-configs/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT, "/v1/cotisation-configs/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/cotisation-configs/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ COTISATIONS
+                            .requestMatchers(HttpMethod.GET, "/v1/cotisations/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/cotisations/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT, "/v1/cotisations/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/cotisations/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ MEMBRES
+                            .requestMatchers(HttpMethod.GET, "/v1/membres/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/membres/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT, "/v1/membres/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/membres/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ MEMBER HISTORY
+                            .requestMatchers(HttpMethod.GET, "/v1/member-history/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/member-history/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/member-history/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ DOCUMENTS
+                            .requestMatchers(HttpMethod.GET, "/v1/documents/download/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.GET, "/v1/documents/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/documents/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PATCH, "/v1/documents/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/documents/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ EMAILS ENVOYÉS
+                            .requestMatchers(HttpMethod.GET, "/v1/emails-envoyes/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/emails-envoyes/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/emails-envoyes/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ NOTIFICATIONS
+                            .requestMatchers(HttpMethod.GET, "/v1/notifications/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/notifications/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PATCH, "/v1/notifications/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/notifications/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ LIENS DE PARTAGE
+                            .requestMatchers(HttpMethod.GET, "/v1/liens-partage/token/**")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.GET, "/v1/liens-partage/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST, "/v1/liens-partage/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/liens-partage/**")
+                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // ✅ EMAIL CODES
+                            .requestMatchers("/v1/email-codes/**").authenticated()
+
+                            // 🔒 tout le reste — authentifié
                             .anyRequest().authenticated();
                 })
-
                 .authenticationProvider(authenticationProvider)
                 .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
 
@@ -77,9 +191,7 @@ public class SecurityConfiguration {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-
         CorsConfiguration configuration = new CorsConfiguration();
-
         configuration.setAllowedOrigins(List.of("http://localhost:5173"));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
@@ -87,7 +199,6 @@ public class SecurityConfiguration {
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
-
         return source;
     }
 }

@@ -3,11 +3,12 @@ package gestionAssociations.services.impl;
 import gestionAssociations.dto.AssociationDto;
 import gestionAssociations.dto.filter.AssociationFilter;
 import gestionAssociations.entity.AssociationEntity;
+import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.AssociationMapper;
 import gestionAssociations.repository.AssociationRepository;
+import gestionAssociations.security.SecurityUtils;
 import gestionAssociations.services.AssociationService;
-import org.springframework.transaction.annotation.Transactional;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -15,6 +16,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
@@ -23,36 +25,39 @@ import org.springframework.stereotype.Service;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class AssociationServiceImpl implements AssociationService {
 
-
     static final String ASSOCIATION = "Association";
 
     AssociationRepository associationRepository;
     AssociationMapper associationMapper;
+    SecurityUtils securityUtils;
 
     @Override
     public AssociationDto createAssociation(AssociationDto associationDto) {
 
-        /* Mapping du DTO en entité puis persistance en base */
+        // ✅ Seul SUPER_ADMIN peut créer une association
+        if (!securityUtils.isSuperAdmin()) {
+            throw new SecurityException("Seul le SUPER_ADMIN peut créer une association");
+        }
+
         AssociationEntity saved = associationRepository.save(associationMapper.toEntity(associationDto));
-
-        log.info("createAssociation end ok - id: {}, association: {}", saved.getId(), saved);
-
+        log.info("createAssociation end ok - id: {}", saved.getId());
         return associationMapper.toDto(saved);
     }
 
     @Override
     public AssociationDto updateAssociation(Long id, AssociationDto associationDto) {
 
-        /* Vérification de l'existence de l'association */
-        associationRepository.findById(id)
+        AssociationEntity existing = associationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, id));
 
-        /* Mise à jour : on force l'id pour éviter toute incohérence */
+        // ✅ ADMIN ne peut modifier que ses propres associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(id);
+        }
+
         associationDto.setId(id);
         AssociationEntity updated = associationRepository.save(associationMapper.toEntity(associationDto));
-
-        log.info("updateAssociation end ok - id: {}, association: {}", updated.getId(), updated);
-
+        log.info("updateAssociation end ok - id: {}", updated.getId());
         return associationMapper.toDto(updated);
     }
 
@@ -60,28 +65,29 @@ public class AssociationServiceImpl implements AssociationService {
     @Transactional(readOnly = true)
     public AssociationDto getAssociationById(Long id) {
 
-        /* Récupération de l'association par son identifiant */
-        AssociationDto associationDto = associationMapper.toDto(
-                associationRepository.findById(id)
-                        .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, id))
-        );
+        AssociationEntity entity = associationRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, id));
 
-        log.info("getAssociationById end ok - id: {}, association: {}", associationDto.getId(), associationDto);
+        // ✅ USER et ADMIN ne voient que leurs associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkUserBelongsToAssociation(id);
+        }
 
-        return associationDto;
+        log.info("getAssociationById end ok - id: {}", id);
+        return associationMapper.toDto(entity);
     }
 
     @Override
     public AssociationDto deleteAssociation(Long id) {
 
-        /* Récupération de l'association avant suppression pour la retourner */
+        // ✅ Seul SUPER_ADMIN peut supprimer
+        if (!securityUtils.isSuperAdmin()) {
+            throw new SecurityException("Seul le SUPER_ADMIN peut supprimer une association");
+        }
+
         AssociationDto deletedAssociation = getAssociationById(id);
-
-        /* Suppression de l'entité en base */
         associationRepository.deleteById(id);
-
-        log.info("deleteAssociation end ok - id: {}, association: {}", id, deletedAssociation);
-
+        log.info("deleteAssociation end ok - id: {}", id);
         return deletedAssociation;
     }
 
@@ -89,13 +95,35 @@ public class AssociationServiceImpl implements AssociationService {
     @Transactional(readOnly = true)
     public Page<AssociationDto> getAssociationsByFilters(AssociationFilter filter, Pageable pageable) {
 
-        /* Recherche paginée avec les filtres dynamiques QueryDSL */
+        // ✅ ADMIN et USER ne voient que leurs associations
+        if (!securityUtils.isSuperAdmin()) {
+            UserEntity currentUser = securityUtils.getCurrentUser();
+            // Forcer le filtre sur les associations de l'utilisateur connecté
+            filter.setUserId(currentUser.getId());
+        }
+
         Page<AssociationDto> associations = associationRepository
                 .findAllByFilters(filter, pageable)
                 .map(associationMapper::toDto);
 
-        log.info("getAssociationsByFilters end ok - filter: {}, total: {}", filter, associations.getTotalElements());
-
+        log.info("getAssociationsByFilters end ok - total: {}", associations.getTotalElements());
         return associations;
+    }
+
+    // -------------------------------------------------------------------------
+    // Helpers privés
+    // -------------------------------------------------------------------------
+
+    private void checkAdminOwnsAssociation(Long associationId) {
+        UserEntity currentUser = securityUtils.getCurrentUser();
+        boolean owns = currentUser.getUserAssociationRoles().stream()
+                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
+        if (!owns) {
+            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        }
+    }
+
+    private void checkUserBelongsToAssociation(Long associationId) {
+        checkAdminOwnsAssociation(associationId); // même logique
     }
 }
