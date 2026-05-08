@@ -1,5 +1,6 @@
 package gestionAssociations.security;
 
+import gestionAssociations.entity.UserEntity;
 import gestionAssociations.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -20,16 +21,17 @@ public class ApplicationConfig {
 
     private final UserRepository userRepository;
 
+
+
     @Bean
     public UserDetailsService userDetailsService() {
-        return username -> userRepository.findByEmailWithRoles(username)
-                .filter(u -> Boolean.TRUE.equals(u.getActive()))
-                .map(u -> {
+        return username -> {
+            UserEntity user = userRepository.findByEmail(username)
+                    .orElseThrow(() -> new UsernameNotFoundException("Utilisateur non trouvé : " + username));
 
-                    return new CustomUserDetails(u);
-                })
-                .orElseThrow(() ->
-                        new UsernameNotFoundException("Utilisateur non trouvé ou inactif"));
+            // C'est ici que la magie opère : on transforme l'entité en CustomUserDetails
+            return new CustomUserDetails(user);
+        };
     }
 
     @Bean
