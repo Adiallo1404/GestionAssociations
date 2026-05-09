@@ -14,6 +14,8 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class EmailEnvoyeFilter {
 
+    String nomExpediteur;
+
     String destinataire;
 
     String sujet;
@@ -21,4 +23,6 @@ public class EmailEnvoyeFilter {
     LocalDateTime dateEnvoi;
 
     Long associationId;
+
+    String statutEnvoi;
 }

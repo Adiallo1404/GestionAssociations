@@ -36,7 +36,6 @@ public class SecurityConfiguration {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
 
-                    // ✅ SWAGGER / OPENAPI — Toujours autorisé pour le développement
                     auth.requestMatchers(
                             "/v3/api-docs/**",
                             "/api-docs/**",
@@ -45,13 +44,13 @@ public class SecurityConfiguration {
                             "/webjars/**"
                     ).permitAll();
 
-                    // ✅ AUTH — public
                     auth.requestMatchers("/api/auth/**").permitAll()
 
-                            // ✅ CALENDRIER iCal — flux public
                             .requestMatchers(HttpMethod.GET, "/v1/calendar/feed/**").permitAll()
 
-                            // ✅ RÈGLES PAR RÔLES
+                            // ✅ Contact public — sans authentification
+                            .requestMatchers(HttpMethod.POST, "/v1/emails-envoyes/contact").permitAll()
+
                             .requestMatchers("/v1/calendar/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             .requestMatchers(HttpMethod.GET, "/v1/associations/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
@@ -69,7 +68,6 @@ public class SecurityConfiguration {
 
                             .requestMatchers("/v1/notifications/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
-                            // 🔒 TOUT LE RESTE — Authentifié
                             .anyRequest().authenticated();
                 })
                 .authenticationProvider(authenticationProvider)

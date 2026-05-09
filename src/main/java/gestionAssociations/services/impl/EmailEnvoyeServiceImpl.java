@@ -15,9 +15,14 @@ import gestionAssociations.utils.ValidationUtils;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
+import lombok.experimental.NonFinal;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.mail.MailException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,19 +39,27 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
 
     static final String EMAIL       = "EmailEnvoye";
     static final String ASSOCIATION = "Association";
+    static final String SUCCES      = "SUCCES";
+    static final String ECHEC       = "ECHEC";
 
-    final EmailEnvoyeRepository emailEnvoyeRepository;
-    final AssociationRepository associationRepository;
-    final EmailEnvoyeMapper     emailEnvoyeMapper;
-    final SecurityUtils         securityUtils;
+    EmailEnvoyeRepository emailEnvoyeRepository;
+    AssociationRepository associationRepository;
+    EmailEnvoyeMapper     emailEnvoyeMapper;
+    SecurityUtils         securityUtils;
+    JavaMailSender        mailSender;
 
+    @NonFinal
+    @Value("${app.mail.destinataire-contact}")
+    String destinataireContact; // alassanediallozig@gmail.com dans application.properties
+
+    // -------------------------------------------------------------------------
+    // 🔵 Envoi depuis le back-office (avec association)
+    // -------------------------------------------------------------------------
     @Override
     public EmailEnvoyeDto sendEmail(EmailEnvoyeDto dto) {
 
-        // ✅ Validation email destinataire
         ValidationUtils.validateEmail(dto.getDestinataire());
 
-        // ✅ ADMIN ne peut envoyer que depuis ses associations
         if (!securityUtils.isSuperAdmin() && dto.getAssociationId() != null) {
             checkAdminOwnsAssociation(dto.getAssociationId());
         }
@@ -60,18 +73,56 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
         entity.setAssociation(association);
         entity.setDateEnvoi(LocalDateTime.now());
 
+        // ✅ Tentative d'envoi email réel
+        String statut = envoyerEmailReel(dto.getDestinataire(), dto.getSujet(), dto.getContenu());
+        entity.setStatutEnvoi(statut);
+
         EmailEnvoyeEntity saved = emailEnvoyeRepository.save(entity);
-        log.info("sendEmail ok - id: {}, destinataire: {}", saved.getId(), saved.getDestinataire());
+        log.info("sendEmail ok - id: {}, destinataire: {}, statut: {}", saved.getId(), saved.getDestinataire(), statut);
         return emailEnvoyeMapper.toDto(saved);
     }
 
+    // -------------------------------------------------------------------------
+    // 🟢 Envoi depuis le formulaire de contact public (sans association)
+    // -------------------------------------------------------------------------
+    @Override
+    public EmailEnvoyeDto sendContactEmail(EmailEnvoyeDto dto) {
+
+        ValidationUtils.validateEmail(dto.getDestinataire());
+
+        // Le destinataire est toujours ton adresse fixe
+        String sujetFormate = "[Contact Site] " + dto.getSujet();
+        String contenuFormate = "Message de : " + dto.getNomExpediteur()
+                + " <" + dto.getDestinataire() + ">\n\n"
+                + dto.getContenu();
+
+        // ✅ Tentative d'envoi email réel vers ton adresse
+        String statut = envoyerEmailReel(destinataireContact, sujetFormate, contenuFormate);
+
+        // ✅ Sauvegarde en base avec statut
+        EmailEnvoyeEntity entity = EmailEnvoyeEntity.builder()
+                .nomExpediteur(dto.getNomExpediteur())
+                .destinataire(destinataireContact)
+                .sujet(sujetFormate)
+                .contenu(contenuFormate)
+                .statutEnvoi(statut)
+                .association(null)
+                .build();
+
+        EmailEnvoyeEntity saved = emailEnvoyeRepository.save(entity);
+        log.info("sendContactEmail ok - id: {}, expediteur: {}, statut: {}", saved.getId(), saved.getNomExpediteur(), statut);
+        return emailEnvoyeMapper.toDto(saved);
+    }
+
+    // -------------------------------------------------------------------------
+    // 📋 Lecture
+    // -------------------------------------------------------------------------
     @Override
     @Transactional(readOnly = true)
     public EmailEnvoyeDto getEmailById(Long id) {
 
         EmailEnvoyeEntity entity = getEmailOrThrow(id);
 
-        // ✅ ADMIN ne voit que les emails de ses associations
         if (!securityUtils.isSuperAdmin() && entity.getAssociation() != null) {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
@@ -85,7 +136,6 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
 
         EmailEnvoyeEntity entity = getEmailOrThrow(id);
 
-        // ✅ ADMIN ne peut supprimer que dans ses associations
         if (!securityUtils.isSuperAdmin() && entity.getAssociation() != null) {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
@@ -98,11 +148,11 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
 
     @Override
     @Transactional(readOnly = true)
-    public Page<EmailEnvoyeDto> getEmailsByFilters(String destinataire, String sujet,
+    public Page<EmailEnvoyeDto> getEmailsByFilters(String nomExpediteur, String destinataire,
+                                                   String sujet, String statutEnvoi,
                                                    Long associationId, Pageable pageable) {
         Long filteredAssociationId = associationId;
 
-        // ✅ ADMIN ne voit que les emails de ses associations
         if (!securityUtils.isSuperAdmin()) {
             UserEntity currentUser = securityUtils.getCurrentUser();
             Set<Long> associationIds = currentUser.getUserAssociationRoles().stream()
@@ -119,8 +169,10 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
         }
 
         EmailEnvoyeFilter filter = EmailEnvoyeFilter.builder()
+                .nomExpediteur(nomExpediteur)
                 .destinataire(destinataire)
                 .sujet(sujet)
+                .statutEnvoi(statutEnvoi)
                 .associationId(filteredAssociationId)
                 .build();
 
@@ -135,6 +187,24 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     // -------------------------------------------------------------------------
     // Helpers privés
     // -------------------------------------------------------------------------
+
+    /**
+     * Tente l'envoi d'un email réel via JavaMailSender.
+     * Retourne "SUCCES" ou "ECHEC" sans jamais lever d'exception.
+     */
+    private String envoyerEmailReel(String destinataire, String sujet, String contenu) {
+        try {
+            SimpleMailMessage message = new SimpleMailMessage();
+            message.setTo(destinataire);
+            message.setSubject(sujet);
+            message.setText(contenu);
+            mailSender.send(message);
+            return SUCCES;
+        } catch (MailException e) {
+            log.error("Échec envoi email vers {} : {}", destinataire, e.getMessage());
+            return ECHEC;
+        }
+    }
 
     private void checkAdminOwnsAssociation(Long associationId) {
         UserEntity currentUser = securityUtils.getCurrentUser();

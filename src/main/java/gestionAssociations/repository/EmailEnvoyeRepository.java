@@ -17,12 +17,18 @@ import java.util.List;
 public interface EmailEnvoyeRepository extends JpaRepository<EmailEnvoyeEntity, Long>,QuerydslPredicateExecutor<EmailEnvoyeEntity> {
 
     List<EmailEnvoyeEntity> findByDestinataire(String destinataire);
+
     List<EmailEnvoyeEntity> findByAssociationId(Long associationId);
+
     List<EmailEnvoyeEntity> findByAssociationIdAndDestinataire(Long associationId, String destinataire);
 
     default Page<EmailEnvoyeEntity> findAllByFilters(EmailEnvoyeFilter filter, @NonNull Pageable pageable) {
 
         BooleanBuilder builder = new BooleanBuilder();
+
+        if (filter.getNomExpediteur() != null && !filter.getNomExpediteur().isBlank()) {
+            builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.nomExpediteur.containsIgnoreCase(filter.getNomExpediteur().toLowerCase()));
+        }
 
         if (filter.getDestinataire() != null && !filter.getDestinataire().isBlank()) {
             builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.destinataire.containsIgnoreCase(filter.getDestinataire().toLowerCase()));
@@ -38,6 +44,10 @@ public interface EmailEnvoyeRepository extends JpaRepository<EmailEnvoyeEntity, 
 
         if (filter.getAssociationId() != null) {
             builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.association.id.eq(filter.getAssociationId()));
+        }
+
+        if (filter.getStatutEnvoi() != null && !filter.getStatutEnvoi().isBlank()) {
+            builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.statutEnvoi.equalsIgnoreCase(filter.getStatutEnvoi()));
         }
 
         return this.findAll(builder, pageable);

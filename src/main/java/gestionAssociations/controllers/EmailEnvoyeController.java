@@ -24,7 +24,10 @@ public class EmailEnvoyeController {
 
     final EmailEnvoyeService emailEnvoyeService;
 
-    @Operation(summary = "Envoyer / créer un email")
+    // -----------------------------------------------------------------------
+    // 🔵 Envoi back-office (authentifié)
+    // -----------------------------------------------------------------------
+    @Operation(summary = "Envoyer / créer un email depuis le back-office")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "Email envoyé et enregistré"),
             @ApiResponse(responseCode = "400", description = "Requête invalide"),
@@ -37,6 +40,24 @@ public class EmailEnvoyeController {
             @Valid @RequestBody EmailEnvoyeDto dto) {
         return emailEnvoyeService.sendEmail(dto);
     }
+
+
+    // Formulaire de contact public (non authentifié)
+
+    @Operation(summary = "Envoyer un message depuis le formulaire de contact public")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "201", description = "Message envoyé et enregistré"),
+            @ApiResponse(responseCode = "400", description = "Requête invalide"),
+            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+    })
+    @PostMapping(value = "/contact", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.CREATED)
+    public EmailEnvoyeDto sendContactEmail(
+            @Valid @RequestBody EmailEnvoyeDto dto) {
+        return emailEnvoyeService.sendContactEmail(dto);
+    }
+
+    // Lecture
 
     @Operation(summary = "Récupérer un email par ID")
     @ApiResponses(value = {
@@ -61,15 +82,22 @@ public class EmailEnvoyeController {
     @PageableAsQueryParam
     @ResponseStatus(HttpStatus.OK)
     public Page<EmailEnvoyeDto> getEmailsByFilters(
+            @Parameter(description = "Filtrer par nom expéditeur")
+            @RequestParam(value = "nomExpediteur", required = false) String nomExpediteur,
             @Parameter(description = "Filtrer par destinataire")
             @RequestParam(value = "destinataire", required = false) String destinataire,
             @Parameter(description = "Filtrer par sujet")
             @RequestParam(value = "sujet", required = false) String sujet,
+            @Parameter(description = "Filtrer par statut (SUCCES ou ECHEC)")
+            @RequestParam(value = "statutEnvoi", required = false) String statutEnvoi,
             @Parameter(description = "Filtrer par ID d'association")
             @RequestParam(value = "associationId", required = false) Long associationId,
             @Parameter(hidden = true) Pageable pageable) {
-        return emailEnvoyeService.getEmailsByFilters(destinataire, sujet, associationId, pageable);
+        return emailEnvoyeService.getEmailsByFilters(nomExpediteur, destinataire, sujet, statutEnvoi, associationId, pageable);
     }
+
+
+    // 🗑Suppression
 
     @Operation(summary = "Supprimer un email par ID")
     @ApiResponses(value = {

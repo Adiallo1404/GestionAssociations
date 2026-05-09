@@ -22,6 +22,9 @@ public class EmailEnvoyeEntity {
     @EqualsAndHashCode.Include
     Long id;
 
+    @Column(name = "nom_expediteur", length = 100)
+    String nomExpediteur;
+
     @NotBlank
     @Email
     @Column(nullable = false)
@@ -36,6 +39,9 @@ public class EmailEnvoyeEntity {
 
     @Column(name = "date_envoi", updatable = false)
     LocalDateTime dateEnvoi;
+
+    @Column(name = "statut_envoi", length = 20)
+    String statutEnvoi; // "SUCCES" ou "ECHEC"
 
     // 🔵 Relation avec l'association
     @ManyToOne(fetch = FetchType.LAZY)
