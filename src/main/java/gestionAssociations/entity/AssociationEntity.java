@@ -43,6 +43,9 @@ public class AssociationEntity {
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
     List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
 
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    List<MemberEntity> members = new ArrayList<>();
+
     // 🔵 MEMBER HISTORY
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
     List<MemberHistoryEntity> memberHistories = new ArrayList<>();
