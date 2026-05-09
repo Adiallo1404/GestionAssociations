@@ -43,7 +43,7 @@ public class AssociationEntity {
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
     List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
 
-    // 🔵 MEMBERS
+    // 🔵 MEMBER HISTORY
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
     List<MemberHistoryEntity> memberHistories = new ArrayList<>();
 
@@ -58,10 +58,6 @@ public class AssociationEntity {
     // 🔵 CONFIG COTISATION (1-1)
     @OneToOne(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
     CotisationConfigEntity cotisationConfig;
-
-    // 🔵 MEMBER HISTORY
-    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<MemberHistoryEntity> memberHistoryEntities = new ArrayList<>();
 
     // 🔵 NOTIFICATIONS
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
