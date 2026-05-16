@@ -50,4 +50,17 @@ public class SecurityUtils {
     public Long getCurrentUserId() {
         return getCurrentUser().getId();
     }
+
+    // ✅ Vérifie si l'utilisateur est ADMIN (strictement, pas SUPER_ADMIN)
+    public boolean isAdmin() {
+        return getCurrentUser().getGlobalRole() == UserEntity.GlobalRole.ADMIN;
+    }
+
+    // ✅ Retourne l'ID de l'association de l'admin connecté
+    public Long getCurrentUserAssociationId() {
+        return getCurrentUser().getUserAssociationRoles().stream()
+                .findFirst()
+                .map(role -> role.getAssociation().getId())
+                .orElse(null);
+    }
 }
