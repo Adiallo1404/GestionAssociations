@@ -135,6 +135,19 @@ public class UserServiceImpl implements UserService {
     @Override
     @Transactional(readOnly = true)
     public Page<UserDto> searchUsers(UserFilter filter, Pageable pageable) {
+
+        if (securityUtils.isAdmin()) {  // isAdmin() = ADMIN strict, pas SUPER_ADMIN
+            Long adminAssocId = securityUtils.getCurrentUserAssociationId();
+
+            if (adminAssocId == null) {
+                return Page.empty(pageable);
+            }
+
+            filter = filter.toBuilder()
+                    .associationId(adminAssocId)
+                    .build();
+        }
+
         return userRepository
                 .findAllByFilters(filter, pageable)
                 .map(userMapper::toDto);
