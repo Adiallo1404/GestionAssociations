@@ -15,7 +15,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.Random;
 
 @Slf4j
 @Service
@@ -24,37 +23,50 @@ import java.util.Random;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class EmailCodeServiceImpl implements EmailCodeService {
 
+    static final String EMAIL_CODE  = "EmailCode";
+    static final int    CODE_LENGTH = 6;
 
-    static final String EMAIL_CODE                  = "EmailCode";
-    static final int    CODE_LENGTH                 = 6;
-
-    final EmailCodeRepository emailCodeRepository;
-    final UserRepository userRepository;
-    final EmailCodeMapper emailCodeMapper;
+    EmailCodeRepository   emailCodeRepository;
+    UserRepository        userRepository;
+    EmailCodeMapper       emailCodeMapper;
+    BrevoEmailServiceImpl brevoEmailService; // envoi du code par email
 
     @Override
     public EmailCodeDto generateCode(String email) {
 
-        /* Suppression de l'ancien code si existant pour cet email */
+        // suppression de l'ancien code si existant
         emailCodeRepository.findByEmail(email)
-                .ifPresent(existing -> emailCodeRepository.delete(existing));
+                .ifPresent(emailCodeRepository::delete);
 
-        /* Génération d'un code numérique aléatoire */
+        // génération d'un code numérique aléatoire
         String code = generateRandomCode();
 
-        /* Construction de l'entité */
+        // construction de l'entité
         EmailCodeEntity entity = EmailCodeEntity.builder()
                 .email(email)
                 .code(code)
                 .build();
 
-        /* Rattachement optionnel de l'utilisateur si son email est connu en base */
+        // rattachement optionnel de l'utilisateur si son email est connu en base
         userRepository.findByEmail(email)
                 .ifPresent(entity::setUser);
 
         EmailCodeEntity saved = emailCodeRepository.save(entity);
 
-        log.info("generateCode end ok - email: {}, expiration: {}", email, saved.getDateExpiration());
+        // envoi du code par email via Brevo
+        String sujet   = "GestAssoc — Votre code de vérification";
+        String contenu = "Bonjour,\n\n"
+                + "Votre code de vérification est : " + code + "\n\n"
+                + "Ce code est valable 15 minutes.\n\n"
+                + "Si vous n'avez pas fait cette demande, ignorez cet email.\n\n"
+                + "— L'équipe GestAssoc";
+
+        boolean ok = brevoEmailService.envoyerEmail(email, sujet, contenu);
+        if (ok) {
+            log.info("generateCode ok - email: {}, expiration: {}", email, saved.getDateExpiration());
+        } else {
+            log.error("generateCode - échec envoi email à {}", email);
+        }
 
         return emailCodeMapper.toDto(saved);
     }
@@ -63,34 +75,31 @@ public class EmailCodeServiceImpl implements EmailCodeService {
     @Transactional(readOnly = true)
     public EmailCodeDto verifyCode(String email, String code) {
 
-        /* Récupération du code non expiré pour cet email */
-        EmailCodeEntity entity = emailCodeRepository.findByEmailAndDateExpirationAfter(email, LocalDateTime.now())
+        // récupération du code non expiré pour cet email
+        EmailCodeEntity entity = emailCodeRepository
+                .findByEmailAndDateExpirationAfter(email, LocalDateTime.now())
                 .orElseThrow(() -> new ResourceNotFoundException(EMAIL_CODE, email));
 
-        /* Vérification de la correspondance du code */
+        // vérification de la correspondance du code
         if (!entity.getCode().equals(code)) {
             throw new ResourceNotFoundException(EMAIL_CODE, email);
         }
 
-        log.info("verifyCode end ok - email: {}", email);
-
+        log.info("verifyCode ok - email: {}", email);
         return emailCodeMapper.toDto(entity);
     }
 
     @Override
     public EmailCodeDto deleteExpiredCodes() {
 
-        /* Récupération du nombre de codes expirés avant suppression pour le log */
+        // suppression de tous les codes expirés
         long countBefore = emailCodeRepository.count();
-
-        /* Suppression de tous les codes dont la date d'expiration est dépassée */
         emailCodeRepository.deleteByDateExpirationBefore(LocalDateTime.now());
-
         long countAfter = emailCodeRepository.count();
 
-        log.info("deleteExpiredCodes end ok - supprimés: {}", countBefore - countAfter);
+        log.info("deleteExpiredCodes ok - supprimés: {}", countBefore - countAfter);
 
-        /* Retour d'un Dto vide — aucun code spécifique n'est retourné pour une suppression en masse */
+        // retour d'un Dto vide
         return EmailCodeDto.builder().build();
     }
 
