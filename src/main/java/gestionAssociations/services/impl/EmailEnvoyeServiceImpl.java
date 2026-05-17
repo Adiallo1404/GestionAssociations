@@ -50,7 +50,11 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
 
     @NonFinal
     @Value("${app.mail.destinataire-contact}")
-    String destinataireContact; // alassanediallozig@gmail.com dans application.properties
+    String destinataireContact;
+
+    @NonFinal                              // ← champ ajouté
+    @Value("${spring.mail.username}")
+    String expediteurMail;
 
     // -------------------------------------------------------------------------
     // 🔵 Envoi depuis le back-office (avec association)
@@ -73,7 +77,6 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
         entity.setAssociation(association);
         entity.setDateEnvoi(LocalDateTime.now());
 
-        // ✅ Tentative d'envoi email réel
         String statut = envoyerEmailReel(dto.getDestinataire(), dto.getSujet(), dto.getContenu());
         entity.setStatutEnvoi(statut);
 
@@ -90,16 +93,13 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
 
         ValidationUtils.validateEmail(dto.getDestinataire());
 
-        // Le destinataire est toujours ton adresse fixe
-        String sujetFormate = "[Contact Site] " + dto.getSujet();
+        String sujetFormate   = "[Contact Site] " + dto.getSujet();
         String contenuFormate = "Message de : " + dto.getNomExpediteur()
                 + " <" + dto.getDestinataire() + ">\n\n"
                 + dto.getContenu();
 
-        // ✅ Tentative d'envoi email réel vers ton adresse
         String statut = envoyerEmailReel(destinataireContact, sujetFormate, contenuFormate);
 
-        // ✅ Sauvegarde en base avec statut
         EmailEnvoyeEntity entity = EmailEnvoyeEntity.builder()
                 .nomExpediteur(dto.getNomExpediteur())
                 .destinataire(destinataireContact)
@@ -188,13 +188,10 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     // Helpers privés
     // -------------------------------------------------------------------------
 
-    /**
-     * Tente l'envoi d'un email réel via JavaMailSender.
-     * Retourne "SUCCES" ou "ECHEC" sans jamais lever d'exception.
-     */
     private String envoyerEmailReel(String destinataire, String sujet, String contenu) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
+            message.setFrom(expediteurMail);  // ← expéditeur explicite
             message.setTo(destinataire);
             message.setSubject(sujet);
             message.setText(contenu);
