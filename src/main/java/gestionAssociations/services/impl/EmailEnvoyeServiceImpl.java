@@ -20,9 +20,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,18 +43,14 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     AssociationRepository associationRepository;
     EmailEnvoyeMapper     emailEnvoyeMapper;
     SecurityUtils         securityUtils;
-    JavaMailSender        mailSender;
+    BrevoEmailServiceImpl brevoEmailService; // remplace JavaMailSender
 
     @NonFinal
     @Value("${app.mail.destinataire-contact}")
     String destinataireContact;
 
-    @NonFinal                              // ← champ ajouté
-    @Value("${spring.mail.username}")
-    String expediteurMail;
-
     // -------------------------------------------------------------------------
-    // 🔵 Envoi depuis le back-office (avec association)
+    // Envoi depuis le back-office (avec association)
     // -------------------------------------------------------------------------
     @Override
     public EmailEnvoyeDto sendEmail(EmailEnvoyeDto dto) {
@@ -86,7 +79,7 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     }
 
     // -------------------------------------------------------------------------
-    // 🟢 Envoi depuis le formulaire de contact public (sans association)
+    // Envoi depuis le formulaire de contact public (sans association)
     // -------------------------------------------------------------------------
     @Override
     public EmailEnvoyeDto sendContactEmail(EmailEnvoyeDto dto) {
@@ -115,7 +108,7 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     }
 
     // -------------------------------------------------------------------------
-    // 📋 Lecture
+    // Lecture
     // -------------------------------------------------------------------------
     @Override
     @Transactional(readOnly = true)
@@ -185,23 +178,13 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     }
 
     // -------------------------------------------------------------------------
-    // Helpers privés
+    // Helpers prives
     // -------------------------------------------------------------------------
 
     private String envoyerEmailReel(String destinataire, String sujet, String contenu) {
-        try {
-            SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(expediteurMail);
-            message.setTo(destinataire);
-            message.setSubject(sujet);
-            message.setText(contenu);
-            mailSender.send(message);
-            return SUCCES;
-        } catch (MailException e) {
-            log.error("Échec envoi email vers {} : {}", destinataire, e.getMessage());
-            log.error("Cause : ", e);
-            return ECHEC;
-        }
+        // appel Brevo via HTTP au lieu de SMTP
+        boolean ok = brevoEmailService.envoyerEmail(destinataire, sujet, contenu);
+        return ok ? SUCCES : ECHEC;
     }
 
     private void checkAdminOwnsAssociation(Long associationId) {
