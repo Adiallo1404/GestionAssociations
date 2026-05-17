@@ -13,6 +13,8 @@ public class UserDto {
 
     Long id;
 
+    Long  associationId;
+
     String email;
 
     String firstName;
