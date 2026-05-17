@@ -191,7 +191,7 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     private String envoyerEmailReel(String destinataire, String sujet, String contenu) {
         try {
             SimpleMailMessage message = new SimpleMailMessage();
-            message.setFrom(expediteurMail);  // ← expéditeur explicite
+            message.setFrom(expediteurMail);
             message.setTo(destinataire);
             message.setSubject(sujet);
             message.setText(contenu);
@@ -199,6 +199,7 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
             return SUCCES;
         } catch (MailException e) {
             log.error("Échec envoi email vers {} : {}", destinataire, e.getMessage());
+            log.error("Cause : ", e);
             return ECHEC;
         }
     }
