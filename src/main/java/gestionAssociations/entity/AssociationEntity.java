@@ -70,6 +70,12 @@ public class AssociationEntity {
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
     List<EmailEnvoyeEntity> emailsEnvoyes = new ArrayList<>();
 
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    List<BureauEntity> bureaux = new ArrayList<>();
+
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    List<ProjetEntity> projets = new ArrayList<>();
+
     @PrePersist
     public void prePersist() {
         this.dateCreation = LocalDateTime.now();

@@ -1,9 +1,11 @@
 package gestionAssociations.services.impl;
 
 import gestionAssociations.dto.CotisationDto;
+import gestionAssociations.dto.MembreCotisationStatusDto;
 import gestionAssociations.dto.filter.CotisationFilter;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.CotisationEntity;
+import gestionAssociations.entity.CotisationEntity.StatutCotisation;
 import gestionAssociations.entity.MemberEntity;
 import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
@@ -23,6 +25,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -46,7 +50,6 @@ public class CotisationServiceImpl implements CotisationService {
     @Override
     public CotisationDto createCotisation(CotisationDto dto) {
 
-        // ✅ ADMIN ne peut créer que dans ses associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(dto.getAssociationId());
         }
@@ -77,12 +80,11 @@ public class CotisationServiceImpl implements CotisationService {
 
         if (dto.getMemberId() != null
                 && !dto.getMemberId().equals(existing.getMember().getId())) {
-            throw new IllegalArgumentException(
-                    "Le membre d'une cotisation ne peut pas être modifié après création");
+            throw new IllegalArgumentException("Le membre d'une cotisation ne peut pas être modifié après création");
         }
 
         if (dto.getMontant()           != null) { validateMontant(dto.getMontant()); existing.setMontant(dto.getMontant()); }
-        if (dto.getDevise()            != null) existing.setDevise(dto.getDevise());   // ← ajout
+        if (dto.getDevise()            != null) existing.setDevise(dto.getDevise());
         if (dto.getStatut()            != null) existing.setStatut(dto.getStatut());
         if (dto.getPeriodeDebut() != null || dto.getPeriodeFin() != null) {
             CotisationDto merged = buildMergedDto(existing, dto);
@@ -105,7 +107,6 @@ public class CotisationServiceImpl implements CotisationService {
 
         CotisationEntity entity = getCotisationOrThrow(id);
 
-        // ✅ ADMIN vérifie son association, USER vérifie que c'est sa cotisation
         if (!securityUtils.isSuperAdmin()) {
             if (securityUtils.isUser()) {
                 checkUserOwnsCotisation(entity);
@@ -123,7 +124,6 @@ public class CotisationServiceImpl implements CotisationService {
 
         CotisationEntity entity = getCotisationOrThrow(id);
 
-        // ✅ ADMIN ne peut supprimer que dans ses associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
@@ -142,10 +142,8 @@ public class CotisationServiceImpl implements CotisationService {
             UserEntity currentUser = securityUtils.getCurrentUser();
 
             if (securityUtils.isUser()) {
-                // ✅ USER ne voit que ses propres cotisations
                 filter.setMemberId(currentUser.getId());
             } else {
-                // ✅ ADMIN ne voit que les cotisations de ses associations
                 Set<Long> associationIds = currentUser.getUserAssociationRoles().stream()
                         .map(uar -> uar.getAssociation().getId())
                         .collect(Collectors.toSet());
@@ -164,7 +162,83 @@ public class CotisationServiceImpl implements CotisationService {
         return dtos;
     }
 
+    // ✅ NOUVEAU — Suivi individuel : tous les membres avec leur statut de cotisation
+    @Override
+    @Transactional(readOnly = true)
+    public List<MembreCotisationStatusDto> getSuiviCotisationsParAssociation(
+            Long associationId, LocalDate debut, LocalDate fin) {
+
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(associationId);
+        }
+
+        List<Object[]> rows = memberRepository
+                .findMembresAvecStatutCotisation(associationId, debut, fin);
+
+        List<MembreCotisationStatusDto> result = rows.stream().map(row -> {
+            MemberEntity     m = (MemberEntity)     row[0];
+            CotisationEntity c = (CotisationEntity) row[1]; // null si aucune cotisation
+
+            return MembreCotisationStatusDto.builder()
+                    .memberId(m.getId())
+                    .firstName(m.getFirstName())
+                    .lastName(m.getLastName())
+                    .email(m.getEmail())
+                    .phone(m.getPhone())
+                    .cotisationId(      c != null ? c.getId()                : null)
+                    .montant(           c != null ? c.getMontant()            : null)
+                    .devise(            c != null ? c.getDevise()             : null)
+                    .statut(            c != null ? c.getStatut()             : null)
+                    .periodeDebut(      c != null ? c.getPeriodeDebut()       : null)
+                    .periodeFin(        c != null ? c.getPeriodeFin()         : null)
+                    .dateEcheance(      c != null ? c.getDateEcheance()       : null)
+                    .datePaiement(      c != null ? c.getDatePaiement()       : null)
+                    .referencePaiement( c != null ? c.getReferencePaiement()  : null)
+                    .montantPenalite(   c != null ? c.getMontantPenalite()    : null)
+                    .aCotise(c != null && c.getStatut() == StatutCotisation.PAYEE)
+                    .enRetard(c == null
+                            || c.getStatut() == StatutCotisation.EN_RETARD
+                            || (c.getDateEcheance() != null
+                            && c.getDateEcheance().isBefore(LocalDate.now())
+                            && c.getStatut() != StatutCotisation.PAYEE))
+                    .build();
+        }).toList();
+
+        log.info("getSuiviCotisationsParAssociation ok - associationId: {}, total: {}", associationId, result.size());
+        return result;
+    }
+
+    // ✅ NOUVEAU — Membres sans cotisation PAYEE sur la période
+    @Override
+    @Transactional(readOnly = true)
+    public List<MembreCotisationStatusDto> getMembresNonCotisants(
+            Long associationId, LocalDate debut, LocalDate fin) {
+
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(associationId);
+        }
+
+        List<MembreCotisationStatusDto> result = memberRepository
+                .findMembresNonCotisants(associationId, debut, fin)
+                .stream()
+                .map(m -> MembreCotisationStatusDto.builder()
+                        .memberId(m.getId())
+                        .firstName(m.getFirstName())
+                        .lastName(m.getLastName())
+                        .email(m.getEmail())
+                        .phone(m.getPhone())
+                        .aCotise(false)
+                        .enRetard(true)
+                        .build())
+                .toList();
+
+        log.info("getMembresNonCotisants ok - associationId: {}, total: {}", associationId, result.size());
+        return result;
+    }
+
+    // -------------------------------------------------------------------------
     // Validations métier
+    // -------------------------------------------------------------------------
 
     private void validatePeriode(CotisationDto dto) {
         if (dto.getPeriodeDebut() != null && dto.getPeriodeFin() != null
