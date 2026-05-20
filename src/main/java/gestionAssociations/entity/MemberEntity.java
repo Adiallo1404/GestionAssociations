@@ -7,6 +7,8 @@ import jakarta.validation.constraints.NotBlank;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "members")
@@ -64,6 +66,12 @@ public class MemberEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "association_id", nullable = false, foreignKey = @ForeignKey(name = "fk_member_association"))
     AssociationEntity association;
+
+    @OneToMany(mappedBy = "member", cascade = CascadeType.ALL, orphanRemoval = true)
+    List<BureauEntity> bureaux = new ArrayList<>();
+
+    @OneToMany(mappedBy = "chefDeProjet", cascade = CascadeType.ALL, orphanRemoval = true)
+    List<ProjetEntity> projets = new ArrayList<>();
 
     @PrePersist
     public void prePersist() {

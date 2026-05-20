@@ -1,6 +1,7 @@
 package gestionAssociations.controllers;
 
 import gestionAssociations.dto.CotisationDto;
+import gestionAssociations.dto.MembreCotisationStatusDto;
 import gestionAssociations.dto.filter.CotisationFilter;
 import gestionAssociations.services.CotisationService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -17,10 +18,10 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
-
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @RestController
 @RequestMapping("/v1/cotisations")
@@ -120,5 +121,51 @@ public class CotisationController {
                 .build();
 
         return cotisationService.getCotisationsByFilters(filter, pageable);
+    }
+
+    // ✅ NOUVEAU — Suivi individuel : tous les membres avec leur statut de cotisation
+    @Operation(
+            summary = "Suivi individuel des cotisations",
+            description = "Réservé ADMIN/SUPER_ADMIN — liste tous les membres avec leur statut de cotisation sur une période"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Suivi récupéré"),
+            @ApiResponse(responseCode = "400", description = "Paramètres invalides"),
+            @ApiResponse(responseCode = "403", description = "Accès refusé"),
+            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+    })
+    @GetMapping(value = "/suivi", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.OK)
+    public List<MembreCotisationStatusDto> getSuiviCotisations(
+            @Parameter(description = "ID de l'association", required = true)
+            @RequestParam Long associationId,
+            @Parameter(description = "Début de la période", required = true)
+            @RequestParam LocalDate debut,
+            @Parameter(description = "Fin de la période", required = true)
+            @RequestParam LocalDate fin) {
+        return cotisationService.getSuiviCotisationsParAssociation(associationId, debut, fin);
+    }
+
+    // ✅ NOUVEAU — Membres sans cotisation PAYEE sur la période
+    @Operation(
+            summary = "Membres non cotisants",
+            description = "Réservé ADMIN/SUPER_ADMIN — liste les membres sans cotisation PAYEE sur la période donnée"
+    )
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
+            @ApiResponse(responseCode = "400", description = "Paramètres invalides"),
+            @ApiResponse(responseCode = "403", description = "Accès refusé"),
+            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+    })
+    @GetMapping(value = "/non-cotisants", produces = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.OK)
+    public List<MembreCotisationStatusDto> getMembresNonCotisants(
+            @Parameter(description = "ID de l'association", required = true)
+            @RequestParam Long associationId,
+            @Parameter(description = "Début de la période", required = true)
+            @RequestParam LocalDate debut,
+            @Parameter(description = "Fin de la période", required = true)
+            @RequestParam LocalDate fin) {
+        return cotisationService.getMembresNonCotisants(associationId, debut, fin);
     }
 }

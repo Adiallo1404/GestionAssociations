@@ -36,6 +36,7 @@ public class SecurityConfiguration {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
 
+                    // Swagger
                     auth.requestMatchers(
                             "/v3/api-docs/**",
                             "/api-docs/**",
@@ -44,29 +45,62 @@ public class SecurityConfiguration {
                             "/webjars/**"
                     ).permitAll();
 
-                    auth.requestMatchers("/api/auth/**").permitAll()
+                    auth
+                            // Auth publique
+                            .requestMatchers("/api/auth/**").permitAll()
 
+                            // Calendar public
                             .requestMatchers(HttpMethod.GET, "/v1/calendar/feed/**").permitAll()
 
-                            // ✅ Contact public — sans authentification
+                            // Contact public
                             .requestMatchers(HttpMethod.POST, "/v1/emails-envoyes/contact").permitAll()
 
+                            // Calendar
                             .requestMatchers("/v1/calendar/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
-                            .requestMatchers(HttpMethod.GET, "/v1/associations/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
-                            .requestMatchers(HttpMethod.POST, "/v1/associations/**").hasRole("SUPER_ADMIN")
-                            .requestMatchers(HttpMethod.PUT, "/v1/associations/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            // Associations
+                            .requestMatchers(HttpMethod.GET,    "/v1/associations/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST,   "/v1/associations/**").hasRole("SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT,    "/v1/associations/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.DELETE, "/v1/associations/**").hasRole("SUPER_ADMIN")
 
-                            .requestMatchers(HttpMethod.GET, "/v1/users/me").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
-                            .requestMatchers(HttpMethod.GET, "/v1/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            // Users
+                            .requestMatchers(HttpMethod.GET,    "/v1/users/me").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.GET,    "/v1/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.DELETE, "/v1/users/**").hasRole("SUPER_ADMIN")
 
+                            // Rôles
                             .requestMatchers("/v1/roles/**").hasRole("SUPER_ADMIN")
 
+                            // Cotisations — règles spécifiques AVANT la règle générale
+                            .requestMatchers(HttpMethod.GET, "/v1/cotisations/suivi").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.GET, "/v1/cotisations/non-cotisants").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers("/v1/cotisations/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
+                            // Notifications
                             .requestMatchers("/v1/notifications/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+
+                            // Emails
+                            .requestMatchers("/v1/emails-envoyes/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // Members
+                            .requestMatchers(HttpMethod.GET,    "/v1/members/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST,   "/v1/members/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT,    "/v1/members/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/members/**").hasRole("SUPER_ADMIN")
+
+                            // Bureaux
+                            .requestMatchers(HttpMethod.GET,    "/v1/bureaux/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST,   "/v1/bureaux/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT,    "/v1/bureaux/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PATCH,  "/v1/bureaux/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/bureaux/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+
+                            // Projets ✅ ajouté
+                            .requestMatchers(HttpMethod.GET,    "/v1/projets/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST,   "/v1/projets/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT,    "/v1/projets/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.DELETE, "/v1/projets/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
 
                             .anyRequest().authenticated();
                 })
