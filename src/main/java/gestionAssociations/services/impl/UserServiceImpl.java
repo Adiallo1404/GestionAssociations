@@ -1,6 +1,7 @@
 package gestionAssociations.services.impl;
 
 import gestionAssociations.dto.CreateUserDto;
+import gestionAssociations.dto.UserAssociationRoleDto;
 import gestionAssociations.dto.UserDto;
 import gestionAssociations.dto.filter.UserFilter;
 import gestionAssociations.entity.UserEntity;
@@ -8,6 +9,7 @@ import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.UserMapper;
 import gestionAssociations.repository.UserRepository;
 import gestionAssociations.security.SecurityUtils;
+import gestionAssociations.services.UserAssociationRoleService;
 import gestionAssociations.services.UserService;
 import gestionAssociations.utils.ValidationUtils;
 import lombok.AccessLevel;
@@ -28,16 +30,17 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserServiceImpl implements UserService {
 
     static final String USER = "User";
+    final UserAssociationRoleService userAssociationRoleService;
 
     final UserRepository  userRepository;
     final UserMapper      userMapper;
     final PasswordEncoder passwordEncoder;
     final SecurityUtils   securityUtils;
 
+
     @Override
     public UserDto createUser(CreateUserDto dto) {
 
-        // ✅ Validation email
         ValidationUtils.validateEmail(dto.getEmail());
 
         if (userRepository.existsByEmail(dto.getEmail())) {
@@ -54,6 +57,16 @@ public class UserServiceImpl implements UserService {
                 .build();
 
         UserEntity saved = userRepository.save(entity);
+
+        // ✅ Lien automatique avec l'association après création
+        if (dto.getAssociationId() != null && dto.getRoleId() != null) {
+            UserAssociationRoleDto roleDto = new UserAssociationRoleDto();
+            roleDto.setUserId(saved.getId());
+            roleDto.setAssociationId(dto.getAssociationId());
+            roleDto.setRoleId(dto.getRoleId());
+            userAssociationRoleService.assignRole(roleDto);
+        }
+
         log.info("createUser ok - id: {}", saved.getId());
         return userMapper.toDto(saved);
     }

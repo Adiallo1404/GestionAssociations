@@ -26,4 +26,7 @@ public class CreateUserDto {
     @NotBlank
     @Size(min = 6)
     private String password;
+
+    Long associationId;
+    Long roleId;
 }
