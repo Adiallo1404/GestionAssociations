@@ -1,9 +1,10 @@
 package gestionAssociations.entity;
 
-
+import gestionAssociations.enums.FormatFichier;
+import gestionAssociations.enums.TypeDocument;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotBlank;
 import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
@@ -15,88 +16,73 @@ import java.time.LocalDateTime;
 @Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString(exclude = {"association", "uploadePar", "member"})
-
 public class DocumentEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
-    @NotBlank(message = "Le nom du fichier est obligatoire")
     @Column(name = "nom_fichier", nullable = false, length = 255)
-    String nomFichier;
+    private String nomFichier;
 
-    // URL publique pour télécharger le fichier (générée automatiquement)
+    // Public URL for downloading the file (auto-generated)
     @Column(name = "url_stockage", nullable = false, length = 500)
-    String urlStockage;
+    private String urlStockage;
 
-    // Chemin physique du fichier sur le serveur
+    // Physical path of the file on the server
     @Column(name = "chemin_fichier", length = 500)
-    String cheminFichier;
+    private String cheminFichier;
 
     @Column(name = "nom_original", length = 255)
-    String nomOriginal;
+    private String nomOriginal;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 30)
     @Builder.Default
-    TypeDocument typeDocument = TypeDocument.AUTRE;
+    private TypeDocument typeDocument = TypeDocument.AUTRE;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "format_fichier", nullable = false, length = 10)
-    FormatFichier formatFichier;
+    private FormatFichier formatFichier;
 
     @Column(name = "taille_octets")
-    Long tailleOctets;
+    private Long tailleOctets;
 
-    @Column(name = "date_upload", updatable = false)
-    LocalDateTime dateUpload;
+    // Automatically set by Hibernate on insert; never updated
+    @CreationTimestamp
+    @Column(name = "date_upload", updatable = false, nullable = false)
+    private LocalDateTime dateUpload;
 
     @Column(name = "date_expiration_lien")
-    LocalDateTime dateExpirationLien;
+    private LocalDateTime dateExpirationLien;
 
     @Column(name = "lien_partage", length = 500)
-    String lienPartage;
+    private String lienPartage;
 
-    @Column(name = "nombre_telechargements")
+    @Column(name = "nombre_telechargements", nullable = false)
     @Builder.Default
-    Integer nombreTelechargements = 0;
+    private Integer nombreTelechargements = 0;
 
     @Column(nullable = false)
     @Builder.Default
-    Boolean actif = true;
+    private Boolean actif = true;
 
-    // 🔵 Association
+    // Association the document belongs to
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "association_id", nullable = false, foreignKey = @ForeignKey(name = "fk_document_association"))
-    AssociationEntity association;
+    @JoinColumn(name = "association_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_document_association"))
+    private AssociationEntity association;
 
-    // 🔵 Uploadé par (UserEntity)
+    // User who uploaded the document
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "uploade_par", foreignKey = @ForeignKey(name = "fk_document_user"))
-    UserEntity uploadePar;
+    @JoinColumn(name = "uploade_par",
+            foreignKey = @ForeignKey(name = "fk_document_user"))
+    private UserEntity uploadePar;
 
-    // 🔵 Optionnel : lié à un membre spécifique
+    // Optional: linked to a specific member
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "member_id", foreignKey = @ForeignKey(name = "fk_document_member"))
-    MemberEntity member;
-
-    @PrePersist
-    public void prePersist() {
-        this.dateUpload = LocalDateTime.now();
-    }
-
-    public enum TypeDocument {
-        PROCES_VERBAL,
-        STATUTS,
-        COMPTABILITE,
-        PHOTO_EVENEMENT,
-        JUSTIFICATIF_COTISATION,
-        AUTRE
-    }
-
-    public enum FormatFichier {
-        PDF, WORD, EXCEL, PNG, JPG, AUTRE
-    }
+    @JoinColumn(name = "member_id",
+            foreignKey = @ForeignKey(name = "fk_document_member"))
+    private MemberEntity member;
 }

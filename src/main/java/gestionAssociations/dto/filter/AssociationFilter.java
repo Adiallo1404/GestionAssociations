@@ -14,11 +14,15 @@ import java.time.LocalDateTime;
 
 public class AssociationFilter {
 
-    String name;
+    private String name;
 
-    String city;
+    private String city;
 
-    LocalDateTime dateCreation;
+    private LocalDateTime dateCreationFrom;
 
-    Long userId;
+    private LocalDateTime dateCreationTo;
+
+    // Filters associations belonging to a specific admin user
+    private Long userId;
+
 }

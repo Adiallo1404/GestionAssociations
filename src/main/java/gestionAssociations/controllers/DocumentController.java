@@ -8,7 +8,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import org.springdoc.core.converters.models.PageableAsQueryParam;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
@@ -28,71 +30,90 @@ import java.nio.file.Paths;
 
 @RestController
 @RequestMapping("/v1/documents")
-@Tag(name = "Document Controller", description = "Endpoints pour gérer les documents")
+@Tag(name = "Document", description = "Endpoints for managing documents")
 @RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class DocumentController {
 
-    final DocumentService documentService;
+    DocumentService documentService;
 
     @Value("${app.upload.dir:uploads}")
+    @lombok.experimental.NonFinal
     String uploadDir;
 
-    @Operation(summary = "Uploader un document (métadonnées uniquement)")
+    @Operation(summary = "Upload document metadata only")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Document uploadé"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "404", description = "Association ou membre non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Document created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Association or member not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
     @ResponseStatus(HttpStatus.CREATED)
     public DocumentDto uploadDocument(@Valid @RequestBody DocumentDto dto) {
         return documentService.uploadDocument(dto);
     }
 
-    @Operation(summary = "Uploader un fichier réel depuis le PC")
+    @Operation(summary = "Upload a physical file with its metadata")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Fichier uploadé"),
-            @ApiResponse(responseCode = "400", description = "Fichier manquant ou invalide"),
-            @ApiResponse(responseCode = "404", description = "Association non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "File uploaded"),
+            @ApiResponse(responseCode = "400", description = "Missing or invalid file"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Association not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PostMapping(value = "/upload-file", consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(
+            value = "/upload-file",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE
+    )
     @ResponseStatus(HttpStatus.CREATED)
     public DocumentDto uploadFile(
-            @Parameter(description = "Fichier à uploader", required = true)
-            @RequestParam("file") MultipartFile file,
-            @Parameter(description = "ID de l'association", required = true)
-            @RequestParam("associationId") Long associationId,
-            @Parameter(description = "Type de document")
-            @RequestParam(value = "typeDocument", required = false) String typeDocument,
-            @Parameter(description = "ID de l'utilisateur uploadeur")
-            @RequestParam(value = "uploadeParId", required = false) Long uploadeParId,
-            @Parameter(description = "ID du membre concerné")
-            @RequestParam(value = "memberId", required = false) Long memberId) {
-        return documentService.uploadFile(file, associationId, typeDocument, uploadeParId, memberId);
+            @Parameter(description = "File to upload", required = true)
+            @RequestPart("file") MultipartFile file,
+
+            @Parameter(description = "Document metadata: associationId, typeDocument, memberId")
+            @RequestPart("metadata") DocumentDto dto) {
+
+        return documentService.uploadFile(file, dto);
     }
 
-    @Operation(summary = "Télécharger un fichier par son nom")
+    @Operation(summary = "Download a file by its name")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Fichier téléchargé"),
-            @ApiResponse(responseCode = "404", description = "Fichier non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "File downloaded"),
+            @ApiResponse(responseCode = "400", description = "Malformed or invalid file path"),
+            @ApiResponse(responseCode = "404", description = "File not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping("/download/{nomFichier}")
     public ResponseEntity<Resource> downloadFile(
-            @Parameter(description = "Nom du fichier", required = true)
+            @Parameter(description = "File name", required = true)
             @PathVariable String nomFichier) {
+
         try {
-            Path filePath = Paths.get(uploadDir).resolve(nomFichier).normalize();
+            Path baseDir = Paths.get(uploadDir).toAbsolutePath().normalize();
+            Path filePath = baseDir.resolve(nomFichier).normalize();
+
+            if (!filePath.startsWith(baseDir)) {
+                return ResponseEntity.badRequest().build();
+            }
+
             Resource resource = new UrlResource(filePath.toUri());
 
-            if (!resource.exists()) {
+            if (!resource.exists() || !resource.isReadable()) {
                 return ResponseEntity.notFound().build();
             }
 
             return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + nomFichier + "\"")
+                    .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                    .header(
+                            HttpHeaders.CONTENT_DISPOSITION,
+                            "attachment; filename=\"" + nomFichier + "\""
+                    )
                     .body(resource);
 
         } catch (MalformedURLException e) {
@@ -100,47 +121,63 @@ public class DocumentController {
         }
     }
 
-    @Operation(summary = "Récupérer un document par ID")
+    @Operation(summary = "Get a document by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Document trouvé"),
-            @ApiResponse(responseCode = "404", description = "Document non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Document found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Document not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public DocumentDto getDocumentById(
-            @Parameter(description = "ID du document", required = true)
+            @Parameter(description = "Document ID", required = true)
             @PathVariable("id") Long id) {
         return documentService.getDocumentById(id);
     }
 
-    @Operation(summary = "Lister les documents d'une association")
+    @Operation(summary = "List documents for a given association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "404", description = "Association non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Documents retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Association not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<DocumentDto> getDocumentsByAssociation(
-            @Parameter(description = "ID de l'association", required = true)
-            @RequestParam(value = "associationId") Long associationId,
+            @Parameter(description = "Association ID", required = true)
+            @RequestParam Long associationId,
             @Parameter(hidden = true) Pageable pageable) {
         return documentService.getDocumentsByAssociation(associationId, pageable);
     }
 
-    @Operation(summary = "Désactiver un document")
+    @Operation(summary = "Deactivate a document")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Document désactivé"),
-            @ApiResponse(responseCode = "404", description = "Document non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Document deactivated"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Document not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PatchMapping(value = "/{id}/deactivate", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public DocumentDto deactivateDocument(
-            @Parameter(description = "ID du document", required = true)
+    @PatchMapping(value = "/{id}/deactivate")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deactivateDocument(
+            @Parameter(description = "Document ID", required = true)
             @PathVariable("id") Long id) {
-        return documentService.deactivateDocument(id);
+        documentService.deactivateDocument(id);
+    }
+
+    @Operation(summary = "Permanently delete a document")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Document deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Document not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
+    })
+    @DeleteMapping(value = "/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDocument(
+            @Parameter(description = "Document ID", required = true)
+            @PathVariable("id") Long id) {
+        documentService.deleteDocument(id);
     }
 }

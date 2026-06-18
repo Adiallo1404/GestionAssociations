@@ -17,19 +17,21 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/v1/bureaux")
-@Tag(name = "Bureau Controller", description = "Endpoints pour gérer les bureaux")
+@Tag(name = "Bureau Controller", description = "Endpoints for managing bureau entries")
 @RequiredArgsConstructor
 public class BureauController {
 
     final BureauService bureauService;
 
-    // CRUD
-    @Operation(summary = "Créer un bureau")
+    // Core CRUD
+
+    @Operation(summary = "Create a bureau entry")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Bureau créé"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "409", description = "Membre a déjà un poste actif"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Bureau entry created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "409", description = "Member already holds an active position"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -37,115 +39,110 @@ public class BureauController {
         return bureauService.createBureau(dto);
     }
 
-    @Operation(summary = "Mettre à jour un bureau")
+    @Operation(summary = "Update a bureau entry")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Bureau mis à jour"),
-            @ApiResponse(responseCode = "404", description = "Bureau non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Bureau entry updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Bureau entry not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public BureauDto updateBureau(
-            @Parameter(description = "ID du bureau", required = true)
+            @Parameter(description = "Bureau ID", required = true)
             @PathVariable("id") Long id,
             @Valid @RequestBody BureauDto dto) {
         return bureauService.updateBureau(id, dto);
     }
 
-    @Operation(summary = "Récupérer un bureau par ID")
+    @Operation(summary = "Get a bureau entry by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Bureau trouvé"),
-            @ApiResponse(responseCode = "404", description = "Bureau non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Bureau entry found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Bureau entry not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public BureauDto getBureauById(
-            @Parameter(description = "ID du bureau", required = true)
+            @Parameter(description = "Bureau ID", required = true)
             @PathVariable("id") Long id) {
         return bureauService.getBureauById(id);
     }
 
-    @Operation(summary = "Supprimer un bureau")
+    @Operation(summary = "Delete a bureau entry")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Bureau supprimé"),
-            @ApiResponse(responseCode = "404", description = "Bureau non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Bureau entry deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Bureau entry not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @DeleteMapping(value = "/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteBureau(
-            @Parameter(description = "ID du bureau", required = true)
+            @Parameter(description = "Bureau ID", required = true)
             @PathVariable("id") Long id) {
         bureauService.deleteBureau(id);
     }
 
+    // Read by association
 
-    // Lecture par association
-
-
-    @Operation(summary = "Récupérer tous les bureaux d'une association")
+    @Operation(summary = "Get all bureau entries for a given association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "404", description = "Association non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Bureau entries retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Association not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @GetMapping(value = "/association/{associationId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @GetMapping(value = "/associations/{associationId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<BureauDto> getBureauByAssociation(
-            @Parameter(description = "ID de l'association", required = true)
+            @Parameter(description = "Association ID", required = true)
             @PathVariable("associationId") Long associationId) {
         return bureauService.getBureauByAssociation(associationId);
     }
 
-    @Operation(summary = "Récupérer les bureaux actifs d'une association")
+    @Operation(summary = "Get active bureau entries for a given association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "404", description = "Association non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Active bureau entries retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Association not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @GetMapping(value = "/association/{associationId}/actif", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @GetMapping(value = "/associations/{associationId}/active", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<BureauDto> getBureauActifByAssociation(
-            @Parameter(description = "ID de l'association", required = true)
+            @Parameter(description = "Association ID", required = true)
             @PathVariable("associationId") Long associationId) {
         return bureauService.getBureauActifByAssociation(associationId);
     }
 
-    // -------------------------------------------------------------------------
-    // Lecture par membre
-    // -------------------------------------------------------------------------
+    // Read by member
 
-    @Operation(summary = "Récupérer tous les bureaux d'un membre")
+    @Operation(summary = "Get all bureau entries for a given member")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "404", description = "Membre non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Bureau entries retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Member not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @GetMapping(value = "/membre/{memberId}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @GetMapping(value = "/members/{memberId}", produces = MediaType.APPLICATION_JSON_VALUE)
     public List<BureauDto> getBureauByMembre(
-            @Parameter(description = "ID du membre", required = true)
+            @Parameter(description = "Member ID", required = true)
             @PathVariable("memberId") Long memberId) {
         return bureauService.getBureauByMembre(memberId);
     }
 
-    // -------------------------------------------------------------------------
-    // Gestion du statut
-    // -------------------------------------------------------------------------
+    // Status management
 
-    @Operation(summary = "Clôturer un bureau")
+    @Operation(summary = "Close a bureau entry")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Bureau clôturé"),
-            @ApiResponse(responseCode = "404", description = "Bureau non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Bureau entry closed"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Bureau entry not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PatchMapping(value = "/{id}/cloture", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public BureauDto cloturerBureau(
-            @Parameter(description = "ID du bureau", required = true)
+    @PatchMapping(value = "/{id}/close", produces = MediaType.APPLICATION_JSON_VALUE)
+    public BureauDto closeBureau(
+            @Parameter(description = "Bureau ID", required = true)
             @PathVariable("id") Long id) {
-        return bureauService.cloturerBureau(id);
+        return bureauService.closeBureau(id);
     }
 }
-

@@ -1,5 +1,9 @@
 package gestionAssociations.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,15 +19,27 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class DepenseProjetDto {
 
-    Long id;
-    String libelle;
-    BigDecimal montant;
-    LocalDate dateDepense;
-    String description;
-    LocalDateTime dateCreation;
+    private Long id;
 
-    // Projet
-    Long projetId;
-    String projetNom;
+    @NotBlank(message = "Label is required")
+    private String libelle;
 
+    @NotNull(message = "Amount is required")
+    @DecimalMin(value = "0.01", message = "Amount must be greater than zero")
+    private BigDecimal montant;
+
+    private LocalDate dateDepense;
+
+    private String description;
+
+    // Set automatically by the server on creation — not writable by the client
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime dateCreation;
+
+    @NotNull(message = "Project ID is required")
+    private Long projetId;
+
+    // Populated from the project entity — not writable by the client
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String projetNom;
 }

@@ -1,5 +1,9 @@
 package gestionAssociations.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,31 +18,36 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class BureauDto {
 
-    Long id;
+    private Long id;
 
-    String poste;
+    @NotBlank(message = "Position is required")
+    private String poste;
 
-    String description;
+    private String description;
 
-    LocalDate dateDebut;
+    @NotNull(message = "Start date is required")
+    private LocalDate dateDebut;
 
-    LocalDate dateFin;
+    private LocalDate dateFin;
 
-    boolean actif;
+    private boolean actif;
 
-    LocalDateTime dateCreation;
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime dateCreation;
 
-    // Association
-    Long associationId;
+    // Association details
+    private Long associationId;
+    private String associationName;
 
-    String associationName;
+    // Member details
+    private Long memberId;
+    private String membrePrenom;
+    private String membreNom;
+    private String membreEmail;
 
-    // Membre
-    Long memberId;
-
-    String membrePrenom;
-
-    String membreNom;
-
-    String membreEmail;
+    // Validates that dateFin, if set, is strictly after dateDebut
+    @AssertTrue(message = "End date must be after start date")
+    private boolean isDateFinValid() {
+        return dateFin == null || dateDebut == null || dateFin.isAfter(dateDebut);
+    }
 }

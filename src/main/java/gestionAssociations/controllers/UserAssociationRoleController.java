@@ -18,18 +18,19 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/v1/user-association-roles")
-@Tag(name = "UserAssociationRole Controller", description = "Endpoints pour gérer les affectations de rôles dans les associations")
+@Tag(name = "UserAssociationRole", description = "Endpoints for managing user role assignments in associations")
 @RequiredArgsConstructor
 public class UserAssociationRoleController {
 
-    final UserAssociationRoleService userAssociationRoleService;
+    private final UserAssociationRoleService userAssociationRoleService;
 
-    @Operation(summary = "Affecter un rôle à un utilisateur dans une association")
+    @Operation(summary = "Assign a role to a user in an association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Rôle affecté"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "409", description = "Affectation déjà existante"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Role assigned"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "409", description = "Role assignment already exists"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -37,68 +38,66 @@ public class UserAssociationRoleController {
         return userAssociationRoleService.assignRole(dto);
     }
 
-    @Operation(summary = "Modifier le rôle d'un utilisateur dans une association")
+    @Operation(summary = "Update a user's role in an association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Rôle mis à jour"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "404", description = "Affectation non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Role updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Role assignment not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public UserAssociationRoleDto updateRole(
-            @Parameter(description = "ID de l'affectation", required = true)
+            @Parameter(description = "Role assignment ID", required = true)
             @PathVariable("id") Long id,
             @Valid @RequestBody UserAssociationRoleDto dto) {
         return userAssociationRoleService.updateRole(id, dto);
     }
 
-    @Operation(summary = "Récupérer l'affectation d'un utilisateur dans une association")
+    @Operation(summary = "Get the role assignment for a user in an association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Affectation trouvée"),
-            @ApiResponse(responseCode = "404", description = "Affectation non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Role assignment found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Role assignment not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public UserAssociationRoleDto getRoleByUserAndAssociation(
-            @Parameter(description = "ID de l'utilisateur", required = true)
+            @Parameter(description = "User ID", required = true)
             @RequestParam("userId") Long userId,
-            @Parameter(description = "ID de l'association", required = true)
+            @Parameter(description = "Association ID", required = true)
             @RequestParam("associationId") Long associationId) {
         return userAssociationRoleService.getRoleByUserAndAssociation(userId, associationId);
     }
 
-    @Operation(summary = "Lister les affectations avec filtres")
+    @Operation(summary = "List role assignments with filters")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/search", produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<UserAssociationRoleDto> getRolesByFilters(
-            @Parameter(description = "ID de l'utilisateur")
-            @RequestParam(value = "userId", required = false) Long userId,
-            @Parameter(description = "ID de l'association")
-            @RequestParam(value = "associationId", required = false) Long associationId,
-            @Parameter(description = "ID du rôle")
-            @RequestParam(value = "roleId", required = false) Long roleId,
+            @Parameter(description = "User ID") @RequestParam(required = false) Long userId,
+            @Parameter(description = "Association ID") @RequestParam(required = false) Long associationId,
+            @Parameter(description = "Role ID") @RequestParam(required = false) Long roleId,
             @Parameter(hidden = true) Pageable pageable) {
         return userAssociationRoleService.getRolesByFilters(userId, associationId, roleId, pageable);
     }
 
-    @Operation(summary = "Retirer un utilisateur d'une association")
+    @Operation(summary = "Remove a user from an association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Affectation supprimée, DTO retourné"),
-            @ApiResponse(responseCode = "404", description = "Affectation non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Role assignment deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Role assignment not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @DeleteMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public UserAssociationRoleDto removeRole(
-            @Parameter(description = "ID de l'affectation", required = true)
+    @DeleteMapping(value = "/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void removeRole(
+            @Parameter(description = "Role assignment ID", required = true)
             @PathVariable("id") Long id) {
-        return userAssociationRoleService.removeRole(id);
+        userAssociationRoleService.removeRole(id);
     }
 }

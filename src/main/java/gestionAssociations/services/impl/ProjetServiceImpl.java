@@ -18,20 +18,25 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 @Transactional
+@RequiredArgsConstructor
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ProjetServiceImpl implements ProjetService {
 
     static final String PROJET     = "Projet";
     static final String DEPENSE    = "DepenseProjet";
     static final String PARTENAIRE = "PartenaireProjet";
+    static final String ASSOCIATION = "Association";
+    static final String MEMBER     = "Member";
 
     ProjetRepository           projetRepository;
     DepenseProjetRepository    depenseRepository;
@@ -43,37 +48,33 @@ public class ProjetServiceImpl implements ProjetService {
     PartenaireProjetMapper     partenaireMapper;
     SecurityUtils              securityUtils;
 
-    // ── Projets ──────────────────────────────────────────────────────────────
-
     @Override
     public ProjetDto createProjet(ProjetDto dto) {
 
         if (!securityUtils.isSuperAdmin()) {
-            // 1. Récupérer l'associationId de l'admin connecté (source de vérité)
+            // Force associationId from security context — never trust the DTO
             Long adminAssociationId = securityUtils.getCurrentUserAssociationId();
             if (adminAssociationId == null) {
-                throw new SecurityException("Admin sans association configurée");
+                throw new AccessDeniedException("No association configured for this admin");
             }
-            // 2. Forcer l'associationId — ne pas faire confiance au DTO
             dto.setAssociationId(adminAssociationId);
-            // 3. Vérifier quand même la cohérence
             checkAdminOwnsAssociation(adminAssociationId);
         }
 
         AssociationEntity association = associationRepository.findById(dto.getAssociationId())
-                .orElseThrow(() -> new ResourceNotFoundException("Association", dto.getAssociationId()));
+                .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, dto.getAssociationId()));
 
         ProjetEntity entity = projetMapper.toEntity(dto);
         entity.setAssociation(association);
 
         if (dto.getChefDeProjetId() != null) {
             MemberEntity chef = memberRepository.findById(dto.getChefDeProjetId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Member", dto.getChefDeProjetId()));
+                    .orElseThrow(() -> new ResourceNotFoundException(MEMBER, dto.getChefDeProjetId()));
             entity.setChefDeProjet(chef);
         }
 
         ProjetEntity saved = projetRepository.save(entity);
-        log.info("createProjet end ok - id: {}, nom: {}", saved.getId(), saved.getNom());
+        log.info("createProjet ok - id: {}, nom: {}", saved.getId(), saved.getNom());
         return enrichWithTotaux(projetMapper.toDto(saved), saved);
     }
 
@@ -87,24 +88,19 @@ public class ProjetServiceImpl implements ProjetService {
             checkAdminOwnsAssociation(existing.getAssociation().getId());
         }
 
-        existing.setNom(dto.getNom());
-        existing.setDescription(dto.getDescription());
-        existing.setStatut(dto.getStatut());
-        existing.setDateDebut(dto.getDateDebut());
-        existing.setDateFin(dto.getDateFin());
-        existing.setBudget(dto.getBudget());
-        existing.setDevise(dto.getDevise());
+        // Delegate field mapping to the mapper to avoid manual setter chains
+        projetMapper.updateEntity(dto, existing);
 
         if (dto.getChefDeProjetId() != null) {
             MemberEntity chef = memberRepository.findById(dto.getChefDeProjetId())
-                    .orElseThrow(() -> new ResourceNotFoundException("Member", dto.getChefDeProjetId()));
+                    .orElseThrow(() -> new ResourceNotFoundException(MEMBER, dto.getChefDeProjetId()));
             existing.setChefDeProjet(chef);
         } else {
             existing.setChefDeProjet(null);
         }
 
         ProjetEntity updated = projetRepository.save(existing);
-        log.info("updateProjet end ok - id: {}", updated.getId());
+        log.info("updateProjet ok - id: {}", updated.getId());
         return enrichWithTotaux(projetMapper.toDto(updated), updated);
     }
 
@@ -122,12 +118,12 @@ public class ProjetServiceImpl implements ProjetService {
         ProjetDto dto = projetMapper.toDto(entity);
         dto.setDepenses(entity.getDepenses().stream().map(depenseMapper::toDto).toList());
         dto.setPartenaires(entity.getPartenaires().stream().map(partenaireMapper::toDto).toList());
-        log.info("getProjetById end ok - id: {}", id);
+        log.info("getProjetById ok - id: {}", id);
         return enrichWithTotaux(dto, entity);
     }
 
     @Override
-    public ProjetDto deleteProjet(Long id) {
+    public void deleteProjet(Long id) {
 
         ProjetEntity entity = projetRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(PROJET, id));
@@ -136,35 +132,31 @@ public class ProjetServiceImpl implements ProjetService {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
 
-        ProjetDto dto = projetMapper.toDto(entity);
         projetRepository.delete(entity);
-        log.info("deleteProjet end ok - id: {}", id);
-        return dto;
+        log.info("deleteProjet ok - id: {}", id);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<ProjetDto> getProjetsByFilters(ProjetFilter filter, Pageable pageable) {
 
-        // ✅ ADMIN et USER ne voient que leurs projets
         if (!securityUtils.isSuperAdmin()) {
-            UserEntity currentUser = securityUtils.getCurrentUser();
-            Long associationId = currentUser.getUserAssociationRoles().stream()
-                    .map(uar -> uar.getAssociation().getId())
-                    .findFirst()
-                    .orElseThrow(() -> new SecurityException("Aucune association trouvée"));
-            filter.setAssociationId(associationId);
+            // Restrict results to all associations the current user belongs to
+            Set<Long> associationIds = associationRepository
+                    .findIdsByUserId(securityUtils.getCurrentUser().getId());
+            if (associationIds.isEmpty()) {
+                throw new AccessDeniedException("No association found for current user");
+            }
+            filter.setAssociationIds(associationIds);
         }
 
         Page<ProjetDto> projets = projetRepository
                 .findAllByFilters(filter, pageable)
                 .map(e -> enrichWithTotaux(projetMapper.toDto(e), e));
 
-        log.info("getProjetsByFilters end ok - total: {}", projets.getTotalElements());
+        log.info("getProjetsByFilters ok - total: {}", projets.getTotalElements());
         return projets;
     }
-
-    // ── Dépenses ─────────────────────────────────────────────────────────────
 
     @Override
     public DepenseProjetDto addDepense(Long projetId, DepenseProjetDto dto) {
@@ -179,7 +171,7 @@ public class ProjetServiceImpl implements ProjetService {
         DepenseProjetEntity entity = depenseMapper.toEntity(dto);
         entity.setProjet(projet);
         DepenseProjetEntity saved = depenseRepository.save(entity);
-        log.info("addDepense end ok - projetId: {}, montant: {}", projetId, saved.getMontant());
+        log.info("addDepense ok - projetId: {}, montant: {}", projetId, saved.getMontant());
         return depenseMapper.toDto(saved);
     }
 
@@ -193,18 +185,16 @@ public class ProjetServiceImpl implements ProjetService {
             checkAdminOwnsAssociation(existing.getProjet().getAssociation().getId());
         }
 
-        existing.setLibelle(dto.getLibelle());
-        existing.setMontant(dto.getMontant());
-        existing.setDateDepense(dto.getDateDepense());
-        existing.setDescription(dto.getDescription());
+        // Delegate field mapping to the mapper to avoid manual setter chains
+        depenseMapper.updateEntity(dto, existing);
 
         DepenseProjetEntity updated = depenseRepository.save(existing);
-        log.info("updateDepense end ok - id: {}", updated.getId());
+        log.info("updateDepense ok - id: {}", updated.getId());
         return depenseMapper.toDto(updated);
     }
 
     @Override
-    public DepenseProjetDto deleteDepense(Long depenseId) {
+    public void deleteDepense(Long depenseId) {
 
         DepenseProjetEntity entity = depenseRepository.findById(depenseId)
                 .orElseThrow(() -> new ResourceNotFoundException(DEPENSE, depenseId));
@@ -213,10 +203,8 @@ public class ProjetServiceImpl implements ProjetService {
             checkAdminOwnsAssociation(entity.getProjet().getAssociation().getId());
         }
 
-        DepenseProjetDto dto = depenseMapper.toDto(entity);
         depenseRepository.delete(entity);
-        log.info("deleteDepense end ok - id: {}", depenseId);
-        return dto;
+        log.info("deleteDepense ok - id: {}", depenseId);
     }
 
     @Override
@@ -232,8 +220,6 @@ public class ProjetServiceImpl implements ProjetService {
                 .toList();
     }
 
-    // ── Partenaires ──────────────────────────────────────────────────────────
-
     @Override
     public PartenaireProjetDto addPartenaire(Long projetId, PartenaireProjetDto dto) {
 
@@ -247,7 +233,7 @@ public class ProjetServiceImpl implements ProjetService {
         PartenaireProjetEntity entity = partenaireMapper.toEntity(dto);
         entity.setProjet(projet);
         PartenaireProjetEntity saved = partenaireRepository.save(entity);
-        log.info("addPartenaire end ok - projetId: {}, nom: {}", projetId, saved.getNom());
+        log.info("addPartenaire ok - projetId: {}, nom: {}", projetId, saved.getNom());
         return partenaireMapper.toDto(saved);
     }
 
@@ -261,18 +247,16 @@ public class ProjetServiceImpl implements ProjetService {
             checkAdminOwnsAssociation(existing.getProjet().getAssociation().getId());
         }
 
-        existing.setNom(dto.getNom());
-        existing.setType(dto.getType());
-        existing.setDescription(dto.getDescription());
-        existing.setContact(dto.getContact());
+        // Delegate field mapping to the mapper to avoid manual setter chains
+        partenaireMapper.updateEntity(dto, existing);
 
         PartenaireProjetEntity updated = partenaireRepository.save(existing);
-        log.info("updatePartenaire end ok - id: {}", updated.getId());
+        log.info("updatePartenaire ok - id: {}", updated.getId());
         return partenaireMapper.toDto(updated);
     }
 
     @Override
-    public PartenaireProjetDto deletePartenaire(Long partenaireId) {
+    public void deletePartenaire(Long partenaireId) {
 
         PartenaireProjetEntity entity = partenaireRepository.findById(partenaireId)
                 .orElseThrow(() -> new ResourceNotFoundException(PARTENAIRE, partenaireId));
@@ -281,10 +265,8 @@ public class ProjetServiceImpl implements ProjetService {
             checkAdminOwnsAssociation(entity.getProjet().getAssociation().getId());
         }
 
-        PartenaireProjetDto dto = partenaireMapper.toDto(entity);
         partenaireRepository.delete(entity);
-        log.info("deletePartenaire end ok - id: {}", partenaireId);
-        return dto;
+        log.info("deletePartenaire ok - id: {}", partenaireId);
     }
 
     @Override
@@ -300,19 +282,20 @@ public class ProjetServiceImpl implements ProjetService {
                 .toList();
     }
 
-    // ── Helpers ──────────────────────────────────────────────────────────────
-
+    // Enriches the DTO with the total expenses amount computed from the database
     private ProjetDto enrichWithTotaux(ProjetDto dto, ProjetEntity entity) {
         dto.setTotalDepenses(depenseRepository.sumMontantByProjetId(entity.getId()));
         return dto;
     }
 
+    /**
+     * Verifies that the currently authenticated user belongs to the given association.
+     * Throws AccessDeniedException if the check fails — mapped to 403 by Spring Security.
+     */
     private void checkAdminOwnsAssociation(Long associationId) {
-        UserEntity currentUser = securityUtils.getCurrentUser();
-        boolean owns = currentUser.getUserAssociationRoles().stream()
-                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
-        if (!owns) {
-            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        if (!associationRepository.existsByIdAndUserAssociationRolesUserId(
+                associationId, securityUtils.getCurrentUser().getId())) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
         }
     }
 }

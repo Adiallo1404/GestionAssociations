@@ -1,6 +1,5 @@
 package gestionAssociations.dto.filter;
 
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,15 +13,18 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class EmailEnvoyeFilter {
 
-    String nomExpediteur;
+    private String nomExpediteur;
 
-    String destinataire;
+    private String destinataire;
 
-    String sujet;
+    private String sujet;
 
-    LocalDateTime dateEnvoi;
+    // Filter by send date range
+    private LocalDateTime dateEnvoiFrom;
 
-    Long associationId;
+    private LocalDateTime dateEnvoiTo;
 
-    String statutEnvoi;
+    private Long associationId;
+
+    private String statutEnvoi;
 }

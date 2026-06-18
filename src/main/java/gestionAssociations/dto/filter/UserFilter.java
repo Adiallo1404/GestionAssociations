@@ -1,15 +1,15 @@
 package gestionAssociations.dto.filter;
 
-
+import gestionAssociations.entity.UserEntity.GlobalRole;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
 
+@Data
 @Builder(toBuilder = true)
 @NoArgsConstructor
 @AllArgsConstructor
-@Data
 @FieldDefaults(level = AccessLevel.PRIVATE)
 public class UserFilter {
 
@@ -17,15 +17,16 @@ public class UserFilter {
 
     String firstName;
 
-
     String lastName;
 
     Boolean active;
 
-    LocalDateTime dateCreation;
+    // Filter by creation date range
+    LocalDateTime dateCreationFrom;
+
+    LocalDateTime dateCreationTo;
 
     Long associationId;
 
-
-    String roleName;
+    GlobalRole globalRole;
 }

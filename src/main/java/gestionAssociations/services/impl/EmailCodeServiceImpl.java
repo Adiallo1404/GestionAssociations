@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.LocalDateTime;
 
 @Slf4j
@@ -23,49 +24,52 @@ import java.time.LocalDateTime;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class EmailCodeServiceImpl implements EmailCodeService {
 
-    static final String EMAIL_CODE  = "EmailCode";
-    static final int    CODE_LENGTH = 6;
+    static final String      EMAIL_CODE   = "EmailCode";
+    static final int         CODE_LENGTH  = 6;
+
+    // Initialized once — SecureRandom is thread-safe and expensive to instantiate
+    static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     EmailCodeRepository   emailCodeRepository;
     UserRepository        userRepository;
     EmailCodeMapper       emailCodeMapper;
-    BrevoEmailServiceImpl brevoEmailService; // envoi du code par email
+    BrevoEmailServiceImpl brevoEmailService; // used to send the verification code by email
 
     @Override
     public EmailCodeDto generateCode(String email) {
 
-        // suppression de l'ancien code si existant
+        // Delete existing code if any
         emailCodeRepository.findByEmail(email)
                 .ifPresent(emailCodeRepository::delete);
 
-        // génération d'un code numérique aléatoire
+        // Generate a random numeric code
         String code = generateRandomCode();
 
-        // construction de l'entité
+        // Build the entity
         EmailCodeEntity entity = EmailCodeEntity.builder()
                 .email(email)
                 .code(code)
                 .build();
 
-        // rattachement optionnel de l'utilisateur si son email est connu en base
+        // Attach the user if their email is already registered
         userRepository.findByEmail(email)
                 .ifPresent(entity::setUser);
 
         EmailCodeEntity saved = emailCodeRepository.save(entity);
 
-        // envoi du code par email via Brevo
-        String sujet   = "GestAssoc — Votre code de vérification";
-        String contenu = "Bonjour,\n\n"
-                + "Votre code de vérification est : " + code + "\n\n"
-                + "Ce code est valable 15 minutes.\n\n"
-                + "Si vous n'avez pas fait cette demande, ignorez cet email.\n\n"
-                + "— L'équipe GestAssoc";
+        // Send the code by email via Brevo
+        String subject = "GestAssoc — Your verification code";
+        String content = "Hello,\n\n"
+                + "Your verification code is: " + code + "\n\n"
+                + "This code is valid for 15 minutes.\n\n"
+                + "If you did not make this request, please ignore this email.\n\n"
+                + "— The GestAssoc Team";
 
-        boolean ok = brevoEmailService.envoyerEmail(email, sujet, contenu);
+        boolean ok = brevoEmailService.envoyerEmail(email, subject, content);
         if (ok) {
             log.info("generateCode ok - email: {}, expiration: {}", email, saved.getDateExpiration());
         } else {
-            log.error("generateCode - échec envoi email à {}", email);
+            log.error("generateCode - email delivery failed for: {}", email);
         }
 
         return emailCodeMapper.toDto(saved);
@@ -75,12 +79,12 @@ public class EmailCodeServiceImpl implements EmailCodeService {
     @Transactional(readOnly = true)
     public EmailCodeDto verifyCode(String email, String code) {
 
-        // récupération du code non expiré pour cet email
+        // Retrieve the non-expired code for this email
         EmailCodeEntity entity = emailCodeRepository
                 .findByEmailAndDateExpirationAfter(email, LocalDateTime.now())
                 .orElseThrow(() -> new ResourceNotFoundException(EMAIL_CODE, email));
 
-        // vérification de la correspondance du code
+        // Verify the code matches
         if (!entity.getCode().equals(code)) {
             throw new ResourceNotFoundException(EMAIL_CODE, email);
         }
@@ -90,22 +94,13 @@ public class EmailCodeServiceImpl implements EmailCodeService {
     }
 
     @Override
-    public EmailCodeDto deleteExpiredCodes() {
-
-        // suppression de tous les codes expirés
-        long countBefore = emailCodeRepository.count();
+    public void deleteExpiredCodes() {
         emailCodeRepository.deleteByDateExpirationBefore(LocalDateTime.now());
-        long countAfter = emailCodeRepository.count();
-
-        log.info("deleteExpiredCodes ok - supprimés: {}", countBefore - countAfter);
-
-        // retour d'un Dto vide
-        return EmailCodeDto.builder().build();
+        log.info("deleteExpiredCodes ok");
     }
 
     private String generateRandomCode() {
-        java.security.SecureRandom random = new java.security.SecureRandom();
-        int code = random.nextInt((int) Math.pow(10, CODE_LENGTH));
+        int code = SECURE_RANDOM.nextInt((int) Math.pow(10, CODE_LENGTH));
         return String.format("%0" + CODE_LENGTH + "d", code);
     }
 }

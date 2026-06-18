@@ -2,14 +2,21 @@ package gestionAssociations.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class ResetPasswordRequestDto {
-    @NotBlank(message = "Token obligatoire")
+
+    @NotBlank(message = "Token is required")
     private String token;
 
-    @NotBlank(message = "Mot de passe obligatoire")
-    @Size(min = 8, message = "Le mot de passe doit contenir au moins 8 caractères")
+    @NotBlank(message = "Password is required")
+    @Size(min = 8, message = "Password must be at least 8 characters")
     private String newPassword;
 }

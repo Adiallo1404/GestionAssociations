@@ -1,7 +1,8 @@
 package gestionAssociations.controllers;
 
 import gestionAssociations.dto.MemberHistoryDto;
-import gestionAssociations.entity.MemberHistoryEntity;
+import gestionAssociations.dto.filter.MemberHistoryFilter;
+import gestionAssociations.enums.StatutMembre;
 import gestionAssociations.services.MemberHistoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -9,7 +10,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
+import lombok.experimental.FieldDefaults;
 import org.springdoc.core.converters.models.PageableAsQueryParam;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -19,72 +22,82 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/v1/member-histories")
-@Tag(name = "MemberHistory Controller", description = "Endpoints pour gérer l'historique des membres")
+@Tag(name = "MemberHistory", description = "Endpoints for managing member status history")
 @RequiredArgsConstructor
+@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class MemberHistoryController {
 
-    final MemberHistoryService memberHistoryService;
+    MemberHistoryService memberHistoryService;
 
-    @Operation(summary = "Créer un historique de membre")
+    @Operation(summary = "Create a member history entry")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Historique créé"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide - memberId, associationId ou nouveauStatut manquant"),
-            @ApiResponse(responseCode = "404", description = "Membre, association ou utilisateur non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "History entry created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Member or association not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public MemberHistoryDto createHistory(
-            @Valid @RequestBody MemberHistoryDto dto) {
+    public MemberHistoryDto createHistory(@Valid @RequestBody MemberHistoryDto dto) {
         return memberHistoryService.createHistory(dto);
     }
 
-    @Operation(summary = "Récupérer un historique par ID")
+    @Operation(summary = "Get a history entry by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Historique trouvé"),
-            @ApiResponse(responseCode = "404", description = "Historique non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "History entry found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "History entry not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public MemberHistoryDto getHistoryById(
-            @Parameter(description = "ID de l'historique", required = true)
+            @Parameter(description = "History entry ID", required = true)
             @PathVariable("id") Long id) {
         return memberHistoryService.getHistoryById(id);
     }
 
-    @Operation(summary = "Lister les historiques avec filtres")
+    @Operation(summary = "List history entries with filters")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<MemberHistoryDto> getHistoriesByFilters(
-            @Parameter(description = "Filtrer par ID du membre")
-            @RequestParam(value = "memberId", required = false) Long memberId,
-            @Parameter(description = "Filtrer par ID de l'association")
-            @RequestParam(value = "associationId", required = false) Long associationId,
-            @Parameter(description = "Filtrer par nouveau statut : ACTIF, INACTIF, ANCIEN, SUSPENDU")
-            @RequestParam(value = "nouveauStatut", required = false) MemberHistoryEntity.StatutMembre nouveauStatut,
-            @Parameter(description = "Filtrer par ID du modificateur")
-            @RequestParam(value = "modifieParId", required = false) Long modifieParId,
+            @Parameter(description = "Filter by member ID")
+            @RequestParam(required = false) Long memberId,
+            @Parameter(description = "Filter by association ID")
+            @RequestParam(required = false) Long associationId,
+            @Parameter(description = "Filter by new status (ACTIF, INACTIF, ANCIEN, SUSPENDU)")
+            @RequestParam(required = false) StatutMembre nouveauStatut,
+            @Parameter(description = "Filter by modifier user ID")
+            @RequestParam(required = false) Long modifieParId,
             @Parameter(hidden = true) Pageable pageable) {
-        return memberHistoryService.getHistoriesByFilters(memberId, associationId, nouveauStatut, modifieParId, pageable);
+
+        MemberHistoryFilter filter = MemberHistoryFilter.builder()
+                .memberId(memberId)
+                .associationId(associationId)
+                .nouveauStatut(nouveauStatut)
+                .modifieParId(modifieParId)
+                .build();
+
+        return memberHistoryService.getHistoriesByFilters(filter, pageable);
     }
 
-    @Operation(summary = "Supprimer un historique par ID")
+    @Operation(summary = "Delete a history entry by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Historique supprimé"),
-            @ApiResponse(responseCode = "404", description = "Historique non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "History entry deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "History entry not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @DeleteMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public MemberHistoryDto deleteHistory(
-            @Parameter(description = "ID de l'historique", required = true)
+    @DeleteMapping(value = "/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteHistory(
+            @Parameter(description = "History entry ID", required = true)
             @PathVariable("id") Long id) {
-        return memberHistoryService.deleteHistory(id);
+        memberHistoryService.deleteHistory(id);
     }
 }

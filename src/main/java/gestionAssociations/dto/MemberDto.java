@@ -1,5 +1,9 @@
 package gestionAssociations.dto;
 
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -13,25 +17,38 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class MemberDto {
 
-    Long id;
+    // Read-only: set by the server on creation
+    private Long id;
 
-    String firstName;
+    @NotBlank(message = "Le prénom est obligatoire")
+    private String firstName;
 
-    String lastName;
+    @NotBlank(message = "Le nom est obligatoire")
+    private String lastName;
 
-    String phone;
+    @Email(message = "Format email invalide")
+    @NotBlank(message = "L'email est obligatoire")
+    private String email;
 
-    String address;
+    @NotBlank(message = "Le téléphone est obligatoire")
+    @Size(max = 20, message = "Le téléphone ne doit pas dépasser 20 caractères")
+    private String phone;
 
-    String email;
+    @NotBlank(message = "L'adresse est obligatoire")
+    @Size(max = 255, message = "L'adresse ne doit pas dépasser 255 caractères")
+    private String address;
 
-    String associationName;
+    @Size(max = 255, message = "L'adresse postale ne doit pas dépasser 255 caractères")
+    private String postalAddress;
 
-    String postalAddress;
+    private LocalDateTime membershipDate;
 
-    Boolean active;
+    private Boolean active;
 
-    Long associationId;
+    // Required on creation; ignored on update (association cannot be changed)
+    @NotNull(message = "L'identifiant de l'association est obligatoire")
+    private Long associationId;
 
-    LocalDateTime membershipDate;
+    // Read-only: populated by the server from the association entity
+    private String associationName;
 }

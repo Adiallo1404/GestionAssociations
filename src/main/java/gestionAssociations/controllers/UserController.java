@@ -20,116 +20,134 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/v1/users")
-@Tag(name = "User Controller", description = "Endpoints pour gérer les utilisateurs")
+@Tag(name = "User", description = "Endpoints for managing users")
 @RequiredArgsConstructor
 public class UserController {
 
-    final UserService userService;
+    private final UserService userService;
 
-    // ✅ NOUVEAU — GET /v1/users/me — USER voit son propre profil
-    @Operation(summary = "Récupérer mon profil")
+    // Self-service profile endpoints
+
+    @Operation(summary = "Get my profile")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Profil récupéré"),
-            @ApiResponse(responseCode = "401", description = "Non authentifié")
+            @ApiResponse(responseCode = "200", description = "Profile retrieved"),
+            @ApiResponse(responseCode = "401", description = "Unauthenticated"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/me", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public UserDto getMyProfile() {
         return userService.getMyProfile();
     }
 
-    // ✅ NOUVEAU — PUT /v1/users/me — USER modifie son propre profil
-    @Operation(summary = "Mettre à jour mon profil")
+    @Operation(summary = "Update my profile")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Profil mis à jour"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "401", description = "Non authentifié")
+            @ApiResponse(responseCode = "200", description = "Profile updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "401", description = "Unauthenticated"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PutMapping(value = "/me", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PutMapping(value = "/me",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public UserDto updateMyProfile(@Valid @RequestBody UserDto dto) {
         return userService.updateMyProfile(dto);
     }
 
-    @Operation(summary = "Créer un utilisateur")
+    // Admin user management endpoints
+
+    @Operation(summary = "Create a user")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Utilisateur créé"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide")
+            @ApiResponse(responseCode = "201", description = "User created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public UserDto createUser(@Valid @RequestBody CreateUserDto dto) {
         return userService.createUser(dto);
     }
 
-    @Operation(summary = "Mettre à jour un utilisateur")
+    @Operation(summary = "Update a user")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Utilisateur mis à jour"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé")
+            @ApiResponse(responseCode = "200", description = "User updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PutMapping(value = "/{id}",
+            consumes = MediaType.APPLICATION_JSON_VALUE,
+            produces = MediaType.APPLICATION_JSON_VALUE)
     public UserDto updateUser(
-            @Parameter(description = "ID de l'utilisateur", required = true)
+            @Parameter(description = "User ID", required = true)
             @PathVariable("id") Long id,
             @Valid @RequestBody UserDto dto) {
         return userService.updateUser(id, dto);
     }
 
-    @Operation(summary = "Récupérer un utilisateur par ID")
+    @Operation(summary = "Get a user by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Utilisateur trouvé"),
-            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé")
+            @ApiResponse(responseCode = "200", description = "User found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public UserDto getUserById(
-            @Parameter(description = "ID de l'utilisateur", required = true)
+            @Parameter(description = "User ID", required = true)
             @PathVariable("id") Long id) {
         return userService.getUserById(id);
     }
 
-    @Operation(summary = "Récupérer un utilisateur par email")
+    @Operation(summary = "Get a user by email")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Utilisateur trouvé"),
-            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé")
+            @ApiResponse(responseCode = "200", description = "User found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/email", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public UserDto getUserByEmail(
-            @Parameter(description = "Email de l'utilisateur", required = true)
+            @Parameter(description = "User email address", required = true)
             @RequestParam("email") String email) {
         return userService.getUserByEmail(email);
     }
 
-    @Operation(summary = "Supprimer un utilisateur")
+    @Operation(summary = "Delete a user")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Utilisateur supprimé"),
-            @ApiResponse(responseCode = "404", description = "Utilisateur non trouvé")
+            @ApiResponse(responseCode = "204", description = "User deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "User not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @DeleteMapping(value = "/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteUser(
-            @Parameter(description = "ID de l'utilisateur", required = true)
+            @Parameter(description = "User ID", required = true)
             @PathVariable("id") Long id) {
         userService.deleteUser(id);
     }
 
-    @Operation(summary = "Lister les utilisateurs avec filtres")
+    @Operation(summary = "List users with filters")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<UserDto> getUsersByFilters(
-            @Parameter(description = "Email") @RequestParam(value = "email", required = false) String email,
-            @Parameter(description = "Prénom") @RequestParam(value = "firstName", required = false) String firstName,
-            @Parameter(description = "Nom") @RequestParam(value = "lastName", required = false) String lastName,
-            @Parameter(description = "Actif") @RequestParam(value = "active", required = false) Boolean active,
-            @Parameter(description = "ID de l'association") @RequestParam(value = "associationId", required = false) Long associationId,
-            @Parameter(description = "Nom du rôle dans l'association") @RequestParam(value = "roleName", required = false) String roleName,
+            @Parameter(description = "Filter by email")
+            @RequestParam(value = "email", required = false) String email,
+            @Parameter(description = "Filter by first name")
+            @RequestParam(value = "firstName", required = false) String firstName,
+            @Parameter(description = "Filter by last name")
+            @RequestParam(value = "lastName", required = false) String lastName,
+            @Parameter(description = "Filter by active status")
+            @RequestParam(value = "active", required = false) Boolean active,
+            @Parameter(description = "Filter by association ID")
+            @RequestParam(value = "associationId", required = false) Long associationId,
             @Parameter(hidden = true) Pageable pageable) {
 
         UserFilter filter = UserFilter.builder()
@@ -138,7 +156,6 @@ public class UserController {
                 .lastName(lastName)
                 .active(active)
                 .associationId(associationId)
-                .roleName(roleName)
                 .build();
 
         return userService.searchUsers(filter, pageable);

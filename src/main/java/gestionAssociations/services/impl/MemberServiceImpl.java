@@ -19,10 +19,10 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.text.MessageFormat;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -33,9 +33,8 @@ import java.util.stream.Collectors;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class MemberServiceImpl implements MemberService {
 
-    static final String MEMBER_NOT_FOUND_MESSAGE    = "Member not found with id: {0}";
-    static final String MEMBER_EMAIL_ALREADY_EXISTS = "Member already exists with email: {0}";
-    static final String ASSOCIATION                 = "Association";
+    static final String MEMBER      = "Member";
+    static final String ASSOCIATION = "Association";
 
     MemberRepository      memberRepository;
     MemberMapper          memberMapper;
@@ -43,84 +42,67 @@ public class MemberServiceImpl implements MemberService {
     SecurityUtils         securityUtils;
 
     @Override
-    public MemberDto createMember(MemberDto memberDto) {
+    public MemberDto createMember(MemberDto dto) {
 
-        // ✅ ADMIN ne peut créer que dans ses associations
+        // Admins can only create members within their own associations
         if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(memberDto.getAssociationId());
+            checkAdminOwnsAssociation(dto.getAssociationId());
         }
 
-        // ✅ Validation email et téléphone
-        ValidationUtils.validateEmail(memberDto.getEmail());
-        ValidationUtils.validatePhone(memberDto.getPhone());
+        ValidationUtils.validateEmail(dto.getEmail());
+        ValidationUtils.validatePhone(dto.getPhone());
 
-        memberRepository.findByEmail(memberDto.getEmail())
-                .ifPresent(m -> {
-                    throw new ResourceAlreadyExistException(
-                            MessageFormat.format(MEMBER_EMAIL_ALREADY_EXISTS, memberDto.getEmail()));
-                });
+        if (memberRepository.findByEmail(dto.getEmail()).isPresent()) {
+            throw new ResourceAlreadyExistException(MEMBER, dto.getEmail());
+        }
 
         AssociationEntity association = associationRepository
-                .findById(memberDto.getAssociationId())
-                .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, memberDto.getAssociationId()));
+                .findById(dto.getAssociationId())
+                .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, dto.getAssociationId()));
 
-        MemberEntity entity = memberMapper.toEntity(memberDto);
+        MemberEntity entity = memberMapper.toEntity(dto);
         entity.setAssociation(association);
 
         MemberEntity saved = memberRepository.save(entity);
-        MemberDto result = memberMapper.toDto(saved);
-        log.info("Membre créé - id: {}, email: {}", result.getId(), result.getEmail());
-        return result;
+        log.info("createMember ok - id: {}, email: {}", saved.getId(), saved.getEmail());
+        return memberMapper.toDto(saved);
     }
 
     @Override
-    public MemberDto updateMember(Long id, MemberDto memberDto) {
+    public MemberDto updateMember(Long id, MemberDto dto) {
 
         MemberEntity existing = memberRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        MessageFormat.format(MEMBER_NOT_FOUND_MESSAGE, id)));
+                .orElseThrow(() -> new ResourceNotFoundException(MEMBER, id));
 
-        // ✅ ADMIN ne peut modifier que les membres de ses associations
+        // Admins can only update members within their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(existing.getAssociation().getId());
         }
 
-        // ✅ Validation email si changement
-        if (!existing.getEmail().equals(memberDto.getEmail())) {
-            ValidationUtils.validateEmail(memberDto.getEmail());
-            memberRepository.findByEmail(memberDto.getEmail())
-                    .ifPresent(m -> {
-                        throw new ResourceAlreadyExistException(
-                                MessageFormat.format(MEMBER_EMAIL_ALREADY_EXISTS, memberDto.getEmail()));
-                    });
+        // Validate and check email uniqueness only if it has changed
+        if (!existing.getEmail().equals(dto.getEmail())) {
+            ValidationUtils.validateEmail(dto.getEmail());
+            if (memberRepository.findByEmail(dto.getEmail()).isPresent()) {
+                throw new ResourceAlreadyExistException(MEMBER, dto.getEmail());
+            }
         }
 
-        // ✅ Validation téléphone
-        ValidationUtils.validatePhone(memberDto.getPhone());
+        ValidationUtils.validatePhone(dto.getPhone());
 
-        existing.setFirstName(memberDto.getFirstName());
-        existing.setLastName(memberDto.getLastName());
-        existing.setEmail(memberDto.getEmail());
-        existing.setPhone(memberDto.getPhone());
-        existing.setAddress(memberDto.getAddress());
-        existing.setPostalAddress(memberDto.getPostalAddress());
-        existing.setMembershipDate(memberDto.getMembershipDate());
+        // Delegate field mapping to the mapper to avoid manual setter chains
+        memberMapper.updateEntity(dto, existing);
 
-        if (memberDto.getActive() != null) {
-            existing.setActive(memberDto.getActive());
-        }
-
-        if (memberDto.getAssociationId() != null) {
+        // Association can be reassigned by super admin only
+        if (dto.getAssociationId() != null && securityUtils.isSuperAdmin()) {
             AssociationEntity association = associationRepository
-                    .findById(memberDto.getAssociationId())
-                    .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, memberDto.getAssociationId()));
+                    .findById(dto.getAssociationId())
+                    .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, dto.getAssociationId()));
             existing.setAssociation(association);
         }
 
         MemberEntity updated = memberRepository.save(existing);
-        MemberDto result = memberMapper.toDto(updated);
-        log.info("Membre mis à jour - id: {}, email: {}", result.getId(), result.getEmail());
-        return result;
+        log.info("updateMember ok - id: {}, email: {}", updated.getId(), updated.getEmail());
+        return memberMapper.toDto(updated);
     }
 
     @Override
@@ -128,67 +110,92 @@ public class MemberServiceImpl implements MemberService {
     public MemberDto getMemberById(Long id) {
 
         MemberEntity member = memberRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        MessageFormat.format(MEMBER_NOT_FOUND_MESSAGE, id)));
+                .orElseThrow(() -> new ResourceNotFoundException(MEMBER, id));
 
-        // ✅ ADMIN et USER ne voient que les membres de leurs associations
+        // Admins and users can only view members from their own associations
         if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(member.getAssociation().getId());
+            checkUserBelongsToAssociation(member.getAssociation().getId());
         }
 
-        MemberDto result = memberMapper.toDto(member);
-        log.info("Récupération membre - id: {}", result.getId());
-        return result;
+        log.info("getMemberById ok - id: {}", id);
+        return memberMapper.toDto(member);
     }
 
     @Override
-    public MemberDto deleteMember(Long id) {
+    @Transactional(readOnly = true)
+    public MemberDto getMemberByEmail(String email) {
+
+        ValidationUtils.validateEmail(email);
+
+        MemberEntity member = memberRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException(MEMBER, email));
+
+        // Admins and users can only view members from their own associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkUserBelongsToAssociation(member.getAssociation().getId());
+        }
+
+        log.info("getMemberByEmail ok - email: {}", email);
+        return memberMapper.toDto(member);
+    }
+
+    @Override
+    public void deleteMember(Long id) {
 
         MemberEntity member = memberRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(
-                        MessageFormat.format(MEMBER_NOT_FOUND_MESSAGE, id)));
+                .orElseThrow(() -> new ResourceNotFoundException(MEMBER, id));
 
-        // ✅ ADMIN ne peut supprimer que dans ses associations
+        // Admins can only delete members within their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(member.getAssociation().getId());
         }
 
         memberRepository.delete(member);
-        MemberDto result = memberMapper.toDto(member);
-        log.info("Membre supprimé - id: {}", result.getId());
-        return result;
+        log.info("deleteMember ok - id: {}", id);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<MemberDto> getMembersByFilters(MemberFilter filter, Pageable pageable) {
 
-        // ✅ ADMIN et USER ne voient que les membres de leurs associations
+        // Restrict results to the current user's associations
         if (!securityUtils.isSuperAdmin()) {
-            UserEntity currentUser = securityUtils.getCurrentUser();
-            Set<Long> associationIds = currentUser.getUserAssociationRoles().stream()
-                    .map(uar -> uar.getAssociation().getId())
-                    .collect(Collectors.toSet());
+            Set<Long> associationIds = getCurrentUserAssociationIds();
             filter.setAssociationIds(associationIds);
         }
 
-        Page<MemberDto> page = memberRepository.findAllByFilters(filter, pageable)
+        Page<MemberDto> page = memberRepository
+                .findAllByFilters(filter, pageable)
                 .map(memberMapper::toDto);
 
-        log.info("Membres récupérés - total: {}", page.getTotalElements());
+        log.info("getMembersByFilters ok - total: {}", page.getTotalElements());
         return page;
     }
 
-    // -------------------------------------------------------------------------
-    // Helper privé
-    // -------------------------------------------------------------------------
+    // Private helpers
 
+    // Verifies that the current admin belongs to the given association (write access)
     private void checkAdminOwnsAssociation(Long associationId) {
-        UserEntity currentUser = securityUtils.getCurrentUser();
-        boolean owns = currentUser.getUserAssociationRoles().stream()
-                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
-        if (!owns) {
-            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        if (!belongsToAssociation(associationId)) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
         }
+    }
+
+    // Verifies that the current user belongs to the given association (read access)
+    private void checkUserBelongsToAssociation(Long associationId) {
+        if (!belongsToAssociation(associationId)) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
+        }
+    }
+
+    private boolean belongsToAssociation(Long associationId) {
+        return securityUtils.getCurrentUser().getUserAssociationRoles().stream()
+                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
+    }
+
+    private Set<Long> getCurrentUserAssociationIds() {
+        return securityUtils.getCurrentUser().getUserAssociationRoles().stream()
+                .map(uar -> uar.getAssociation().getId())
+                .collect(Collectors.toSet());
     }
 }

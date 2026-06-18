@@ -10,8 +10,9 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Entity
 @Data
@@ -25,37 +26,38 @@ import java.util.List;
 public class RoleEntity {
 
     @Id
-    @Column(name = "roleid", unique = true, nullable = false)
-    @GeneratedValue(strategy = GenerationType.TABLE , generator = "RoleGen")
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "roleid")
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
-    @NotBlank(message = "Le nom du rôle est obligatoire")
+    @NotBlank(message = "Role name is required")
     @Column(nullable = false, unique = true, length = 50)
-    String name;
+    private String name;
 
     @Column(length = 255)
-    String description;
+    private String description;
 
     @Column(name = "external_reference", length = 100)
-    String externalReference;
+    private String externalReference;
 
     @CreatedDate
     @Column(name = "creation_date", updatable = false, nullable = false)
-    LocalDateTime creationDate;
+    private LocalDateTime creationDate;
 
     @LastModifiedDate
     @Column(name = "modification_date")
-    LocalDateTime modificationDate;
+    private LocalDateTime modificationDate;
 
+    // Set prevents duplicate permissions for the same role
     @ElementCollection(targetClass = Permission.class)
     @CollectionTable(name = "role_permissions", joinColumns = @JoinColumn(name = "role_id"))
     @Enumerated(EnumType.STRING)
     @Column(name = "permission", nullable = false)
     @Builder.Default
-    Collection<Permission> permissions = new ArrayList<>();
+    private Set<Permission> permissions = new HashSet<>();
 
     @OneToMany(mappedBy = "role", cascade = CascadeType.ALL, fetch = FetchType.LAZY, orphanRemoval = true)
     @Builder.Default
-    List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
+    private List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
 }

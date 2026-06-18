@@ -4,51 +4,84 @@ import com.querydsl.core.BooleanBuilder;
 import gestionAssociations.dto.filter.EmailEnvoyeFilter;
 import gestionAssociations.entity.EmailEnvoyeEntity;
 import gestionAssociations.entity.QEmailEnvoyeEntity;
-import io.micrometer.common.lang.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
 
 @Repository
-public interface EmailEnvoyeRepository extends JpaRepository<EmailEnvoyeEntity, Long>,QuerydslPredicateExecutor<EmailEnvoyeEntity> {
+public interface EmailEnvoyeRepository extends JpaRepository<EmailEnvoyeEntity, Long>,
+        QuerydslPredicateExecutor<EmailEnvoyeEntity> {
 
+    /**
+     * Returns all sent emails for a given recipient.
+     *
+     * @param destinataire the recipient email address
+     * @return list of sent emails
+     */
     List<EmailEnvoyeEntity> findByDestinataire(String destinataire);
 
+    /**
+     * Returns all sent emails for a given association.
+     *
+     * @param associationId the ID of the association
+     * @return list of sent emails
+     */
     List<EmailEnvoyeEntity> findByAssociationId(Long associationId);
 
+    /**
+     * Returns all sent emails for a given association and recipient.
+     *
+     * @param associationId the ID of the association
+     * @param destinataire  the recipient email address
+     * @return list of sent emails
+     */
     List<EmailEnvoyeEntity> findByAssociationIdAndDestinataire(Long associationId, String destinataire);
 
-    default Page<EmailEnvoyeEntity> findAllByFilters(EmailEnvoyeFilter filter, @NonNull Pageable pageable) {
+    /**
+     * Returns a paginated list of sent emails matching the given filter criteria.
+     * All filter fields are optional — only non-null/non-blank values are applied.
+     *
+     * @param filter   the filter criteria (must not be null)
+     * @param pageable pagination and sorting information
+     * @return a page of matching sent emails
+     */
+    default Page<EmailEnvoyeEntity> findAllByFilters(@NonNull EmailEnvoyeFilter filter,
+                                                     @NonNull Pageable pageable) {
 
+        QEmailEnvoyeEntity email = QEmailEnvoyeEntity.emailEnvoyeEntity;
         BooleanBuilder builder = new BooleanBuilder();
 
-        if (filter.getNomExpediteur() != null && !filter.getNomExpediteur().isBlank()) {
-            builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.nomExpediteur.containsIgnoreCase(filter.getNomExpediteur().toLowerCase()));
-        }
+        // Filter by sender name (case-insensitive partial match)
+        if (filter.getNomExpediteur() != null && !filter.getNomExpediteur().isBlank())
+            builder.and(email.nomExpediteur.containsIgnoreCase(filter.getNomExpediteur()));
 
-        if (filter.getDestinataire() != null && !filter.getDestinataire().isBlank()) {
-            builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.destinataire.containsIgnoreCase(filter.getDestinataire().toLowerCase()));
-        }
+        // Filter by recipient (case-insensitive partial match)
+        if (filter.getDestinataire() != null && !filter.getDestinataire().isBlank())
+            builder.and(email.destinataire.containsIgnoreCase(filter.getDestinataire()));
 
-        if (filter.getSujet() != null && !filter.getSujet().isBlank()) {
-            builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.sujet.containsIgnoreCase(filter.getSujet().toLowerCase()));
-        }
+        // Filter by subject (case-insensitive partial match)
+        if (filter.getSujet() != null && !filter.getSujet().isBlank())
+            builder.and(email.sujet.containsIgnoreCase(filter.getSujet()));
 
-        if (filter.getDateEnvoi() != null) {
-            builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.dateEnvoi.eq(filter.getDateEnvoi()));
-        }
+        // Filter by send date range
+        if (filter.getDateEnvoiFrom() != null)
+            builder.and(email.dateEnvoi.goe(filter.getDateEnvoiFrom()));
 
-        if (filter.getAssociationId() != null) {
-            builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.association.id.eq(filter.getAssociationId()));
-        }
+        if (filter.getDateEnvoiTo() != null)
+            builder.and(email.dateEnvoi.loe(filter.getDateEnvoiTo()));
 
-        if (filter.getStatutEnvoi() != null && !filter.getStatutEnvoi().isBlank()) {
-            builder.and(QEmailEnvoyeEntity.emailEnvoyeEntity.statutEnvoi.equalsIgnoreCase(filter.getStatutEnvoi()));
-        }
+        // Filter by association
+        if (filter.getAssociationId() != null)
+            builder.and(email.association.id.eq(filter.getAssociationId()));
+
+        // Filter by send status (case-insensitive exact match)
+        if (filter.getStatutEnvoi() != null && !filter.getStatutEnvoi().isBlank())
+            builder.and(email.statutEnvoi.equalsIgnoreCase(filter.getStatutEnvoi()));
 
         return this.findAll(builder, pageable);
     }

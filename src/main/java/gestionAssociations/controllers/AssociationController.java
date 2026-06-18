@@ -1,6 +1,5 @@
 package gestionAssociations.controllers;
 
-
 import gestionAssociations.dto.AssociationDto;
 import gestionAssociations.dto.filter.AssociationFilter;
 import gestionAssociations.services.AssociationService;
@@ -18,22 +17,23 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
+
 import java.time.LocalDateTime;
 
 @RestController
 @RequestMapping("/v1/associations")
-@Tag(name = "Association Controller", description = "Endpoints pour gérer les associations")
+@Tag(name = "Association Controller", description = "Endpoints for managing associations")
 @RequiredArgsConstructor
 public class AssociationController {
 
-
     final AssociationService associationService;
 
-    @Operation(summary = "Créer une association")
+    @Operation(summary = "Create an association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Association créée"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Association created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
@@ -41,71 +41,80 @@ public class AssociationController {
         return associationService.createAssociation(dto);
     }
 
-    @Operation(summary = "Mettre à jour une association")
+    @Operation(summary = "Update an association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Association mise à jour"),
-            @ApiResponse(responseCode = "404", description = "Association non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Association updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Association not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public AssociationDto updateAssociation(
-            @Parameter(description = "ID de l'association", required = true)
+            @Parameter(description = "Association ID", required = true)
             @PathVariable("id") Long id,
             @Valid @RequestBody AssociationDto dto) {
         return associationService.updateAssociation(id, dto);
     }
 
-    @Operation(summary = "Récupérer une association par ID")
+    @Operation(summary = "Get an association by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Association trouvée"),
-            @ApiResponse(responseCode = "404", description = "Association non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Association found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Association not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public AssociationDto getAssociationById(
-            @Parameter(description = "ID de l'association", required = true)
+            @Parameter(description = "Association ID", required = true)
             @PathVariable("id") Long id) {
         return associationService.getAssociationById(id);
     }
 
-    @Operation(summary = "Supprimer une association")
+    @Operation(summary = "Delete an association")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Association supprimée"),
-            @ApiResponse(responseCode = "404", description = "Association non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Association deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Association not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @DeleteMapping(value = "/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAssociation(
-            @Parameter(description = "ID de l'association", required = true)
+            @Parameter(description = "Association ID", required = true)
             @PathVariable("id") Long id) {
         associationService.deleteAssociation(id);
     }
 
-    @Operation(summary = "Lister les associations avec filtres")
+    @Operation(summary = "List associations with filters")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Associations retrieved"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<AssociationDto> getAssociationsByFilters(
-            @Parameter(description = "Nom de l'association")
+            @Parameter(description = "Filter by association name")
             @RequestParam(value = "name", required = false) String name,
-            @Parameter(description = "Ville de l'association")
+
+            @Parameter(description = "Filter by city")
             @RequestParam(value = "city", required = false) String city,
-            @Parameter(description = "Date de création (format: yyyy-MM-dd'T'HH:mm:ss)")
-            @RequestParam(value = "dateCreation", required = false)
-            @DateTimeFormat(pattern = "yyyy-MM-dd'T'HH:mm:ss") LocalDateTime dateCreation,
+
+            @Parameter(description = "Filter associations created from this date (ISO 8601)")
+            @RequestParam(value = "dateCreationFrom", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dateCreationFrom,
+
+            @Parameter(description = "Filter associations created up to this date (ISO 8601)")
+            @RequestParam(value = "dateCreationTo", required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dateCreationTo,
+
             @Parameter(hidden = true) Pageable pageable) {
 
         AssociationFilter filter = AssociationFilter.builder()
                 .name(name)
                 .city(city)
-                .dateCreation(dateCreation)
+                .dateCreationFrom(dateCreationFrom)
+                .dateCreationTo(dateCreationTo)
                 .build();
 
         return associationService.getAssociationsByFilters(filter, pageable);

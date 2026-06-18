@@ -1,11 +1,11 @@
 package gestionAssociations.entity;
 
-
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
-
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 import java.time.LocalDateTime;
 
 @Entity
@@ -16,39 +16,39 @@ import java.time.LocalDateTime;
 @Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString(exclude = "user")
+@EntityListeners(AuditingEntityListener.class)
 public class EmailCodeEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
     @NotBlank
     @Email
     @Column(nullable = false)
-    String email;
+    private String email;
 
     @NotBlank
     @Column(nullable = false, length = 10)
-    String code;
+    private String code;
 
+    @CreatedDate
     @Column(name = "date_envoi", updatable = false)
-    LocalDateTime dateEnvoi;
+    private LocalDateTime dateEnvoi;
 
     @Column(name = "date_expiration")
-    LocalDateTime dateExpiration;
+    private LocalDateTime dateExpiration;
 
-    // 🔵 Optionnel
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", foreignKey = @ForeignKey(name = "fk_email_code_user"))
-    UserEntity user;
+    private UserEntity user;
 
+    // Automatically sets the expiration date to 15 minutes after creation if not provided
     @PrePersist
     public void prePersist() {
-        this.dateEnvoi = LocalDateTime.now();
         if (this.dateExpiration == null) {
-            this.dateExpiration = this.dateEnvoi.plusMinutes(15); // expire après 15 minutes
+            this.dateExpiration = LocalDateTime.now().plusMinutes(15);
         }
     }
-
 }

@@ -18,84 +18,81 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/v1/liens-partage")
-@Tag(name = "LienPartage Controller", description = "Endpoints pour gérer les liens de partage")
+@Tag(name = "LienPartage", description = "Endpoints for managing shared links")
 @RequiredArgsConstructor
 public class LienPartageController {
 
-    final LienPartageService lienPartageService;
+    private final LienPartageService lienPartageService;
 
-    @Operation(summary = "Créer un lien de partage")
+    @Operation(summary = "Create a shared link")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Lien créé"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide ou token déjà existant"),
-            @ApiResponse(responseCode = "404", description = "Document ou utilisateur non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Shared link created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Document not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public LienPartageDto createLien(
-            @Valid @RequestBody LienPartageDto dto) {
+    public LienPartageDto createLien(@Valid @RequestBody LienPartageDto dto) {
         return lienPartageService.createLien(dto);
     }
 
-    @Operation(summary = "Récupérer un lien de partage par ID")
+    @Operation(summary = "Get a shared link by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Lien trouvé"),
-            @ApiResponse(responseCode = "404", description = "Lien non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Shared link found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Shared link not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public LienPartageDto getLienById(
-            @Parameter(description = "ID du lien de partage", required = true)
+            @Parameter(description = "Shared link ID", required = true)
             @PathVariable("id") Long id) {
         return lienPartageService.getLienById(id);
     }
 
-    @Operation(summary = "Récupérer un lien de partage par token")
+    @Operation(summary = "Get a shared link by token")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Lien trouvé"),
-            @ApiResponse(responseCode = "404", description = "Lien non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Shared link found"),
+            @ApiResponse(responseCode = "404", description = "Shared link not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/token/{token}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public LienPartageDto getLienByToken(
-            @Parameter(description = "Token du lien de partage", required = true)
+            @Parameter(description = "Shared link token", required = true)
             @PathVariable("token") String token) {
         return lienPartageService.getLienByToken(token);
     }
 
-    @Operation(summary = "Lister les liens de partage avec filtres")
+    @Operation(summary = "List shared links with filters")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<LienPartageDto> getLiensByFilters(
-            @Parameter(description = "Filtrer par ID du document")
-            @RequestParam(value = "documentId", required = false) Long documentId,
-            @Parameter(description = "Filtrer par ID du créateur")
-            @RequestParam(value = "creeParId", required = false) Long creeParId,
-            @Parameter(description = "Filtrer par statut actif")
-            @RequestParam(value = "actif", required = false) Boolean actif,
+            @Parameter(description = "Filter by document ID") @RequestParam(required = false) Long documentId,
+            @Parameter(description = "Filter by creator ID") @RequestParam(required = false) Long creeParId,
+            @Parameter(description = "Filter by active status") @RequestParam(required = false) Boolean actif,
             @Parameter(hidden = true) Pageable pageable) {
         return lienPartageService.getLiensByFilters(documentId, creeParId, actif, pageable);
     }
 
-    @Operation(summary = "Supprimer un lien de partage par ID")
+    @Operation(summary = "Delete a shared link by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Lien supprimé"),
-            @ApiResponse(responseCode = "404", description = "Lien non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Shared link deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Shared link not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @DeleteMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
-    public LienPartageDto deleteLien(
-            @Parameter(description = "ID du lien de partage", required = true)
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteLien(
+            @Parameter(description = "Shared link ID", required = true)
             @PathVariable("id") Long id) {
-        return lienPartageService.deleteLien(id);
+        lienPartageService.deleteLien(id);
     }
 }

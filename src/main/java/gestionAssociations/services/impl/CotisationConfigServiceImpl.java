@@ -3,7 +3,6 @@ package gestionAssociations.services.impl;
 import gestionAssociations.dto.CotisationConfigDto;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.CotisationConfigEntity;
-import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.CotisationConfigMapper;
 import gestionAssociations.repository.AssociationRepository;
@@ -14,6 +13,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,22 +27,22 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     static final String COTISATION_CONFIG = "CotisationConfig";
     static final String ASSOCIATION       = "Association";
 
-    final CotisationConfigRepository cotisationConfigRepository;
-    final AssociationRepository      associationRepository;
-    final CotisationConfigMapper     cotisationConfigMapper;
-    final SecurityUtils              securityUtils; // ✅ AJOUTÉ
+    CotisationConfigRepository cotisationConfigRepository;
+    AssociationRepository      associationRepository;
+    CotisationConfigMapper     cotisationConfigMapper;
+    SecurityUtils              securityUtils;
 
     @Override
     public CotisationConfigDto createConfig(CotisationConfigDto dto) {
 
-        // ✅ ADMIN ne peut créer que pour ses associations
+        // Non-super-admins can only create configs for their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(dto.getAssociationId());
         }
 
-        if (cotisationConfigRepository.findByAssociationId(dto.getAssociationId()).isPresent()) {
+        if (cotisationConfigRepository.existsByAssociationId(dto.getAssociationId())) {
             throw new IllegalArgumentException(
-                    "Une configuration existe déjà pour l'association id=" + dto.getAssociationId());
+                    "A configuration already exists for association id=" + dto.getAssociationId());
         }
 
         AssociationEntity association = associationRepository.findById(dto.getAssociationId())
@@ -59,7 +59,7 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     @Override
     public CotisationConfigDto updateConfig(Long associationId, CotisationConfigDto dto) {
 
-        // ✅ ADMIN ne peut modifier que ses associations
+        // Non-super-admins can only update configs for their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(associationId);
         }
@@ -67,11 +67,8 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
         CotisationConfigEntity existing = cotisationConfigRepository.findByAssociationId(associationId)
                 .orElseThrow(() -> new ResourceNotFoundException(COTISATION_CONFIG, associationId));
 
-        existing.setMontantDefaut(dto.getMontantDefaut());
-        existing.setPeriodicite(dto.getPeriodicite());
-        existing.setJourLimitePaiement(dto.getJourLimitePaiement());
-        existing.setPenaliteRetard(dto.getPenaliteRetard());
-        existing.setDelaiRappelJours(dto.getDelaiRappelJours());
+        // Delegate field mapping to the mapper to avoid manual setter chains
+        cotisationConfigMapper.updateEntity(dto, existing);
 
         CotisationConfigEntity updated = cotisationConfigRepository.save(existing);
         log.info("updateConfig ok - id: {}, associationId: {}", updated.getId(), associationId);
@@ -82,7 +79,7 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     @Transactional(readOnly = true)
     public CotisationConfigDto getConfigByAssociation(Long associationId) {
 
-        // ✅ ADMIN ne peut voir que ses associations
+        // Non-super-admins can only read configs for their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(associationId);
         }
@@ -96,29 +93,31 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
     }
 
     @Override
-    public CotisationConfigDto deleteConfig(Long associationId) {
+    public void deleteConfig(Long associationId) {
 
-        // ✅ ADMIN ne peut supprimer que ses associations
+        // Non-super-admins can only delete configs for their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(associationId);
         }
 
-        CotisationConfigDto deletedConfig = getConfigByAssociation(associationId);
+        // Verify the config exists before attempting deletion
+        if (!cotisationConfigRepository.existsByAssociationId(associationId)) {
+            throw new ResourceNotFoundException(COTISATION_CONFIG, associationId);
+        }
+
         cotisationConfigRepository.deleteByAssociationId(associationId);
         log.info("deleteConfig ok - associationId: {}", associationId);
-        return deletedConfig;
     }
 
-    // -------------------------------------------------------------------------
-    // Helper privé
-    // -------------------------------------------------------------------------
-
+    /**
+     * Verifies that the currently authenticated user belongs to the given association.
+     * Throws AccessDeniedException if the check fails — mapped to 403 by Spring Security.
+     */
     private void checkAdminOwnsAssociation(Long associationId) {
-        UserEntity currentUser = securityUtils.getCurrentUser();
-        boolean owns = currentUser.getUserAssociationRoles().stream()
-                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
-        if (!owns) {
-            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        // Query directly in DB rather than loading the full collection in memory
+        if (!associationRepository.existsByIdAndUserAssociationRolesUserId(
+                associationId, securityUtils.getCurrentUser().getId())) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
         }
     }
 }

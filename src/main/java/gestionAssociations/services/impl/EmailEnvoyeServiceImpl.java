@@ -4,7 +4,6 @@ import gestionAssociations.dto.EmailEnvoyeDto;
 import gestionAssociations.dto.filter.EmailEnvoyeFilter;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.EmailEnvoyeEntity;
-import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.EmailEnvoyeMapper;
 import gestionAssociations.repository.AssociationRepository;
@@ -20,12 +19,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.time.LocalDateTime;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -43,15 +39,14 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     AssociationRepository associationRepository;
     EmailEnvoyeMapper     emailEnvoyeMapper;
     SecurityUtils         securityUtils;
-    BrevoEmailServiceImpl brevoEmailService; // remplace JavaMailSender
+    BrevoEmailServiceImpl brevoEmailService; // used to send emails via Brevo HTTP API
 
     @NonFinal
     @Value("${app.mail.destinataire-contact}")
     String destinataireContact;
 
-    // -------------------------------------------------------------------------
-    // Envoi depuis le back-office (avec association)
-    // -------------------------------------------------------------------------
+    // Back-office email sending
+
     @Override
     public EmailEnvoyeDto sendEmail(EmailEnvoyeDto dto) {
 
@@ -68,48 +63,46 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
 
         EmailEnvoyeEntity entity = emailEnvoyeMapper.toEntity(dto);
         entity.setAssociation(association);
-        entity.setDateEnvoi(LocalDateTime.now());
 
-        String statut = envoyerEmailReel(dto.getDestinataire(), dto.getSujet(), dto.getContenu());
+        String statut = sendEmailViaBrevo(dto.getDestinataire(), dto.getSujet(), dto.getContenu());
         entity.setStatutEnvoi(statut);
 
         EmailEnvoyeEntity saved = emailEnvoyeRepository.save(entity);
-        log.info("sendEmail ok - id: {}, destinataire: {}, statut: {}", saved.getId(), saved.getDestinataire(), statut);
+        log.info("sendEmail ok - id: {}, destinataire: {}, statut: {}",
+                saved.getId(), saved.getDestinataire(), statut);
         return emailEnvoyeMapper.toDto(saved);
     }
 
-    // -------------------------------------------------------------------------
-    // Envoi depuis le formulaire de contact public (sans association)
-    // -------------------------------------------------------------------------
+    // Public contact form email sending
+
     @Override
     public EmailEnvoyeDto sendContactEmail(EmailEnvoyeDto dto) {
 
         ValidationUtils.validateEmail(dto.getDestinataire());
 
-        String sujetFormate   = "[Contact Site] " + dto.getSujet();
-        String contenuFormate = "Message de : " + dto.getNomExpediteur()
+        String formattedSubject = "[Contact Site] " + dto.getSujet();
+        String formattedContent = "Message from: " + dto.getNomExpediteur()
                 + " <" + dto.getDestinataire() + ">\n\n"
                 + dto.getContenu();
 
-        String statut = envoyerEmailReel(destinataireContact, sujetFormate, contenuFormate);
+        String statut = sendEmailViaBrevo(destinataireContact, formattedSubject, formattedContent);
 
         EmailEnvoyeEntity entity = EmailEnvoyeEntity.builder()
                 .nomExpediteur(dto.getNomExpediteur())
                 .destinataire(destinataireContact)
-                .sujet(sujetFormate)
-                .contenu(contenuFormate)
+                .sujet(formattedSubject)
+                .contenu(formattedContent)
                 .statutEnvoi(statut)
-                .association(null)
                 .build();
 
         EmailEnvoyeEntity saved = emailEnvoyeRepository.save(entity);
-        log.info("sendContactEmail ok - id: {}, expediteur: {}, statut: {}", saved.getId(), saved.getNomExpediteur(), statut);
+        log.info("sendContactEmail ok - id: {}, expediteur: {}, statut: {}",
+                saved.getId(), saved.getNomExpediteur(), statut);
         return emailEnvoyeMapper.toDto(saved);
     }
 
-    // -------------------------------------------------------------------------
-    // Lecture
-    // -------------------------------------------------------------------------
+    // Read operations
+
     @Override
     @Transactional(readOnly = true)
     public EmailEnvoyeDto getEmailById(Long id) {
@@ -125,7 +118,7 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
     }
 
     @Override
-    public EmailEnvoyeDto deleteEmail(Long id) {
+    public void deleteEmail(Long id) {
 
         EmailEnvoyeEntity entity = getEmailOrThrow(id);
 
@@ -133,66 +126,43 @@ public class EmailEnvoyeServiceImpl implements EmailEnvoyeService {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
 
-        EmailEnvoyeDto deletedDto = emailEnvoyeMapper.toDto(entity);
         emailEnvoyeRepository.delete(entity);
         log.info("deleteEmail ok - id: {}", id);
-        return deletedDto;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<EmailEnvoyeDto> getEmailsByFilters(String nomExpediteur, String destinataire,
-                                                   String sujet, String statutEnvoi,
-                                                   Long associationId, Pageable pageable) {
-        Long filteredAssociationId = associationId;
+    public Page<EmailEnvoyeDto> getEmailsByFilters(EmailEnvoyeFilter filter, Pageable pageable) {
 
+        // Restrict results to the current user's associations
         if (!securityUtils.isSuperAdmin()) {
-            UserEntity currentUser = securityUtils.getCurrentUser();
-            Set<Long> associationIds = currentUser.getUserAssociationRoles().stream()
-                    .map(uar -> uar.getAssociation().getId())
-                    .collect(Collectors.toSet());
-
-            if (filteredAssociationId != null) {
-                if (!associationIds.contains(filteredAssociationId)) {
-                    throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
-                }
+            if (filter.getAssociationId() != null) {
+                checkAdminOwnsAssociation(filter.getAssociationId());
             } else {
-                filteredAssociationId = associationIds.stream().findFirst().orElse(null);
+                filter.setAssociationId(securityUtils.getCurrentUser().getId());
             }
         }
 
-        EmailEnvoyeFilter filter = EmailEnvoyeFilter.builder()
-                .nomExpediteur(nomExpediteur)
-                .destinataire(destinataire)
-                .sujet(sujet)
-                .statutEnvoi(statutEnvoi)
-                .associationId(filteredAssociationId)
-                .build();
-
-        Page<EmailEnvoyeDto> dtos = emailEnvoyeRepository
+        Page<EmailEnvoyeDto> result = emailEnvoyeRepository
                 .findAllByFilters(filter, pageable)
                 .map(emailEnvoyeMapper::toDto);
 
-        log.info("getEmailsByFilters ok - total: {}", dtos.getTotalElements());
-        return dtos;
+        log.info("getEmailsByFilters ok - total: {}", result.getTotalElements());
+        return result;
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers prives
-    // -------------------------------------------------------------------------
+    // Private helpers
 
-    private String envoyerEmailReel(String destinataire, String sujet, String contenu) {
-        // appel Brevo via HTTP au lieu de SMTP
+    private String sendEmailViaBrevo(String destinataire, String sujet, String contenu) {
+        // Send email via Brevo HTTP API instead of SMTP
         boolean ok = brevoEmailService.envoyerEmail(destinataire, sujet, contenu);
         return ok ? SUCCES : ECHEC;
     }
 
     private void checkAdminOwnsAssociation(Long associationId) {
-        UserEntity currentUser = securityUtils.getCurrentUser();
-        boolean owns = currentUser.getUserAssociationRoles().stream()
-                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
-        if (!owns) {
-            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        if (!associationRepository.existsByIdAndUserAssociationRolesUserId(
+                associationId, securityUtils.getCurrentUser().getId())) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
         }
     }
 

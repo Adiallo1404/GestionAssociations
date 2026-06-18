@@ -1,6 +1,7 @@
 package gestionAssociations.dto;
 
-import gestionAssociations.entity.MemberHistoryEntity.StatutMembre;
+import gestionAssociations.enums.StatutMembre;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -14,19 +15,28 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class MemberHistoryDto {
 
-    Long id;
+    // Read-only: set by the server on creation
+    private Long id;
 
-    StatutMembre ancienStatut;
+    private StatutMembre ancienStatut;
 
-    StatutMembre nouveauStatut;
+    @NotNull(message = "Le nouveau statut est obligatoire")
+    private StatutMembre nouveauStatut;
 
-    String motif;
+    private String motif;
 
-    LocalDateTime dateChangement;
+    // Read-only: automatically set by the server on creation
+    private LocalDateTime dateChangement;
 
-    Long memberId;
+    @NotNull(message = "L'identifiant du membre est obligatoire")
+    private Long memberId;
 
-    Long associationId;
+    @NotNull(message = "L'identifiant de l'association est obligatoire")
+    private Long associationId;
 
-    Long modifieParId;
+    // Read-only: set from the security context; null if the change was automatic
+    private Long modifieParId;
+
+    // Read-only: full name of the user who triggered the change
+    private String modifieParNom;
 }

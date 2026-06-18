@@ -1,5 +1,6 @@
 package gestionAssociations.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -16,27 +17,28 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class EmailEnvoyeDto {
 
-    Long id;
+    private Long id;
 
-    @NotBlank(message = "Le nom de l'expéditeur est obligatoire")
-    @Size(max = 100, message = "Le nom ne peut pas dépasser 100 caractères")
-    String nomExpediteur;
+    @Size(max = 100, message = "Sender name must not exceed 100 characters")
+    private String nomExpediteur;
 
-    @NotBlank(message = "Le destinataire est obligatoire")
-    @Email(message = "Le destinataire doit être une adresse email valide")
-    @Size(max = 255, message = "Le destinataire ne peut pas dépasser 255 caractères")
-    String destinataire;
+    @NotBlank(message = "Recipient is required")
+    @Email(message = "Recipient must be a valid email address")
+    @Size(max = 255, message = "Recipient must not exceed 255 characters")
+    private String destinataire;
 
-    @NotBlank(message = "Le sujet est obligatoire")
-    @Size(max = 255, message = "Le sujet ne peut pas dépasser 255 caractères")
-    String sujet;
+    @NotBlank(message = "Subject is required")
+    @Size(max = 255, message = "Subject must not exceed 255 characters")
+    private String sujet;
 
-    @Size(max = 5000, message = "Le corps du message ne peut pas dépasser 5000 caractères")
-    String contenu;
+    @Size(max = 5000, message = "Content must not exceed 5000 characters")
+    private String contenu;
 
-    Long associationId;
+    private Long associationId;
 
-    LocalDateTime dateEnvoi;
+    // Set automatically by the server on creation — not writable by the client
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime dateEnvoi;
 
-    String statutEnvoi;
+    private String statutEnvoi;
 }

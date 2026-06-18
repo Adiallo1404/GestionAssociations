@@ -6,17 +6,22 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.util.Set;
+
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class ProjetFilter {
 
-    String nom;
+    private String nom;
 
-    StatutProjet statut;
+    private StatutProjet statut;
 
-    Long associationId;
+    private Long associationId;
 
-    Long chefDeProjetId;
+    private Long chefDeProjetId;
+
+    // Used for multi-association admins — restricts results to the user's own associations
+    private Set<Long> associationIds;
 }

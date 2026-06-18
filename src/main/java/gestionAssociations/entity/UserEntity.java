@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 import lombok.*;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
-import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -20,53 +20,53 @@ import java.util.List;
 @Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString(exclude = "userAssociationRoles")
+@EntityListeners(AuditingEntityListener.class)
 @Table(name = "users")
-public class UserEntity  {
+public class UserEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
-    @NotBlank(message = "L'email est obligatoire")
-    @Email(message = "Format email invalide")
+    @NotBlank(message = "Email is required")
+    @Email(message = "Invalid email format")
     @Column(nullable = false, unique = true, length = 255)
-    String email;
+    private String email;
 
-    @NotBlank(message = "Le prénom est obligatoire")
+    @NotBlank(message = "First name is required")
     @Size(max = 100)
     @Column(name = "first_name", nullable = false, length = 100)
-    String firstName;
+    private String firstName;
 
-    @NotBlank(message = "Le nom est obligatoire")
+    @NotBlank(message = "Last name is required")
     @Column(name = "last_name", nullable = false, length = 100)
-    String lastName;
+    private String lastName;
 
     @Column(nullable = false)
     @Builder.Default
-    Boolean active = true;
+    private Boolean active = true;
 
     @CreatedDate
     @Column(name = "date_creation", updatable = false, nullable = false)
-    LocalDateTime dateCreation;
+    private LocalDateTime dateCreation;
 
     @LastModifiedDate
     @Column(name = "last_modified")
-    LocalDateTime lastModified;
+    private LocalDateTime lastModified;
 
     @Column(name = "last_login_at")
-    LocalDateTime lastLoginAt;
+    private LocalDateTime lastLoginAt;
 
     @NotBlank
     @Column(nullable = false)
-    String password;
+    private String password;
 
-    // 🔵 Liens vers les rôles dans les associations
+    // Links to the user's roles within associations
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
-
 
     @OneToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", foreignKey = @ForeignKey(name = "fk_user_member"))
@@ -80,13 +80,5 @@ public class UserEntity  {
         SUPER_ADMIN,
         ADMIN,
         USER
-    }
-
-    @PrePersist
-    public void prePersist() {
-        this.dateCreation = LocalDateTime.now();
-        if (this.active == null) {
-            this.active = true;
-        }
     }
 }

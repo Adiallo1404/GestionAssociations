@@ -4,11 +4,8 @@ import gestionAssociations.enums.StatutProjet;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
-import lombok.ToString;
+import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
@@ -21,6 +18,7 @@ import java.util.List;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString(exclude = {"association", "chefDeProjet", "depenses", "partenaires"})
 @EntityListeners(AuditingEntityListener.class)
@@ -30,55 +28,56 @@ public class ProjetEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
     @NotBlank
     @Column(nullable = false)
-    String nom;
+    private String nom;
 
     @Column(length = 1000)
-    String description;
+    private String description;
 
     @NotNull
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    StatutProjet statut;
+    private StatutProjet statut;
 
     @Column(name = "date_debut")
-    LocalDate dateDebut;
+    private LocalDate dateDebut;
 
     @Column(name = "date_fin")
-    LocalDate dateFin;
+    private LocalDate dateFin;
 
     @Column(precision = 15, scale = 2)
-    BigDecimal budget;
+    private BigDecimal budget;
 
     @Column(length = 10)
-    String devise;
+    private String devise;
 
+    @CreatedDate
     @Column(name = "date_creation", updatable = false)
-    LocalDateTime dateCreation;
+    private LocalDateTime dateCreation;
 
-    // 🔵 ASSOCIATION
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "association_id", nullable = false)
-    AssociationEntity association;
+    @JoinColumn(
+            name = "association_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_projet_association")
+    )
+    private AssociationEntity association;
 
-    // 🔵 CHEF DE PROJET (membre de l'association)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "chef_projet_id")
-    MemberEntity chefDeProjet;
+    @JoinColumn(
+            name = "chef_projet_id",
+            foreignKey = @ForeignKey(name = "fk_projet_chef")
+    )
+    private MemberEntity chefDeProjet;
 
-    // 🔵 DEPENSES
+    @Builder.Default
     @OneToMany(mappedBy = "projet", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<DepenseProjetEntity> depenses = new ArrayList<>();
+    private List<DepenseProjetEntity> depenses = new ArrayList<>();
 
-    // 🔵 PARTENAIRES
+    @Builder.Default
     @OneToMany(mappedBy = "projet", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<PartenaireProjetEntity> partenaires = new ArrayList<>();
-
-    @PrePersist
-    public void prePersist() {
-        this.dateCreation = LocalDateTime.now();
-    }
+    private List<PartenaireProjetEntity> partenaires = new ArrayList<>();
 }

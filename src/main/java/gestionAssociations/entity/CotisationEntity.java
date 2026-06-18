@@ -3,6 +3,7 @@ package gestionAssociations.entity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
@@ -23,61 +24,56 @@ public class CotisationEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
     @NotNull
     @Column(nullable = false, precision = 10, scale = 2)
-    BigDecimal montant;
+    private BigDecimal montant;
 
     @Column(name = "devise", length = 10)
-    String devise;
+    private String devise;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     @Builder.Default
-    StatutCotisation statut = StatutCotisation.EN_ATTENTE;
+    private StatutCotisation statut = StatutCotisation.EN_ATTENTE;
 
     @Column(name = "periode_debut")
-    LocalDate periodeDebut;
+    private LocalDate periodeDebut;
 
     @Column(name = "periode_fin")
-    LocalDate periodeFin;
+    private LocalDate periodeFin;
 
     @Column(name = "date_paiement")
-    LocalDateTime datePaiement;
+    private LocalDateTime datePaiement;
 
     @Column(name = "date_echeance")
-    LocalDate dateEcheance;
+    private LocalDate dateEcheance;
 
     @Column(name = "montant_penalite", precision = 10, scale = 2)
     @Builder.Default
-    BigDecimal montantPenalite = BigDecimal.ZERO;
+    private BigDecimal montantPenalite = BigDecimal.ZERO;
 
     @Column(name = "reference_paiement", length = 100)
-    String referencePaiement;
+    private String referencePaiement;
 
+    @CreatedDate
     @Column(name = "date_creation", updatable = false)
-    LocalDateTime dateCreation;
+    private LocalDateTime dateCreation;
 
-    // 🔵 Association
+    // Association the contribution belongs to
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "association_id", nullable = false,
             foreignKey = @ForeignKey(name = "fk_cotisation_association"))
-    AssociationEntity association;
+    private AssociationEntity association;
 
-    // 🔵 Member
+    // Member who made the contribution
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "member_id", nullable = false,
             foreignKey = @ForeignKey(name = "fk_cotisation_member"))
-    MemberEntity member;
-
-    @PrePersist
-    public void prePersist() {
-        this.dateCreation = LocalDateTime.now();
-    }
+    private MemberEntity member;
 
     public enum StatutCotisation {
         EN_ATTENTE, PAYEE, EN_RETARD, ANNULEE
     }
-
 }

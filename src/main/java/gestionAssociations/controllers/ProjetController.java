@@ -24,86 +24,83 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/v1/projets")
-@Tag(name = "Projet Controller", description = "Endpoints pour gérer les projets, dépenses et partenaires")
+@Tag(name = "Projet", description = "Endpoints for managing projects, expenses and partners")
 @RequiredArgsConstructor
 public class ProjetController {
 
-    final ProjetService projetService;
+    private final ProjetService projetService;
 
-    // ── Projets ──────────────────────────────────────────────────────────────
-
-    @Operation(summary = "Créer un projet")
+    @Operation(summary = "Create a project")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Projet créé"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Project created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public ProjetDto createProjet(@Valid @RequestBody ProjetDto dto) {
         return projetService.createProjet(dto);
     }
 
-    @Operation(summary = "Mettre à jour un projet")
+    @Operation(summary = "Update a project")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Projet mis à jour"),
-            @ApiResponse(responseCode = "404", description = "Projet non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Project updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ProjetDto updateProjet(
-            @Parameter(description = "ID du projet", required = true)
+            @Parameter(description = "Project ID", required = true)
             @PathVariable("id") Long id,
             @Valid @RequestBody ProjetDto dto) {
         return projetService.updateProjet(id, dto);
     }
 
-    @Operation(summary = "Récupérer un projet par ID")
+    @Operation(summary = "Get a project by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Projet trouvé"),
-            @ApiResponse(responseCode = "404", description = "Projet non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Project found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public ProjetDto getProjetById(
-            @Parameter(description = "ID du projet", required = true)
+            @Parameter(description = "Project ID", required = true)
             @PathVariable("id") Long id) {
         return projetService.getProjetById(id);
     }
 
-    @Operation(summary = "Supprimer un projet")
+    @Operation(summary = "Delete a project")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Projet supprimé"),
-            @ApiResponse(responseCode = "404", description = "Projet non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Project deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @DeleteMapping(value = "/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteProjet(
-            @Parameter(description = "ID du projet", required = true)
+            @Parameter(description = "Project ID", required = true)
             @PathVariable("id") Long id) {
         projetService.deleteProjet(id);
     }
 
-    @Operation(summary = "Lister les projets avec filtres")
+    @Operation(summary = "List projects with filters")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<ProjetDto> getProjetsByFilters(
-            @Parameter(description = "Nom du projet")
-            @RequestParam(value = "nom", required = false) String nom,
-            @Parameter(description = "Statut du projet")
-            @RequestParam(value = "statut", required = false) StatutProjet statut,
-            @Parameter(description = "ID de l'association")
-            @RequestParam(value = "associationId", required = false) Long associationId,
-            @Parameter(description = "ID du chef de projet")
-            @RequestParam(value = "chefDeProjetId", required = false) Long chefDeProjetId,
+            @Parameter(description = "Project name") @RequestParam(required = false) String nom,
+            @Parameter(description = "Project status") @RequestParam(required = false) StatutProjet statut,
+            @Parameter(description = "Association ID") @RequestParam(required = false) Long associationId,
+            @Parameter(description = "Project manager ID") @RequestParam(required = false) Long chefDeProjetId,
             @Parameter(hidden = true) Pageable pageable) {
 
         ProjetFilter filter = ProjetFilter.builder()
@@ -116,122 +113,126 @@ public class ProjetController {
         return projetService.getProjetsByFilters(filter, pageable);
     }
 
-    // ── Dépenses ─────────────────────────────────────────────────────────────
-
-    @Operation(summary = "Ajouter une dépense à un projet")
+    @Operation(summary = "Add an expense to a project")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Dépense ajoutée"),
-            @ApiResponse(responseCode = "404", description = "Projet non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Expense added"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PostMapping(value = "/{projetId}/depenses", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/{projetId}/depenses", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public DepenseProjetDto addDepense(
-            @Parameter(description = "ID du projet", required = true)
+            @Parameter(description = "Project ID", required = true)
             @PathVariable("projetId") Long projetId,
             @Valid @RequestBody DepenseProjetDto dto) {
         return projetService.addDepense(projetId, dto);
     }
 
-    @Operation(summary = "Modifier une dépense")
+    @Operation(summary = "Update an expense")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Dépense modifiée"),
-            @ApiResponse(responseCode = "404", description = "Dépense non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Expense updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Expense not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PutMapping(value = "/depenses/{depenseId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PutMapping(value = "/depenses/{depenseId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public DepenseProjetDto updateDepense(
-            @Parameter(description = "ID de la dépense", required = true)
+            @Parameter(description = "Expense ID", required = true)
             @PathVariable("depenseId") Long depenseId,
             @Valid @RequestBody DepenseProjetDto dto) {
         return projetService.updateDepense(depenseId, dto);
     }
 
-    @Operation(summary = "Supprimer une dépense")
+    @Operation(summary = "Delete an expense")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Dépense supprimée"),
-            @ApiResponse(responseCode = "404", description = "Dépense non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Expense deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Expense not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @DeleteMapping(value = "/depenses/{depenseId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteDepense(
-            @Parameter(description = "ID de la dépense", required = true)
+            @Parameter(description = "Expense ID", required = true)
             @PathVariable("depenseId") Long depenseId) {
         projetService.deleteDepense(depenseId);
     }
 
-    @Operation(summary = "Lister les dépenses d'un projet")
+    @Operation(summary = "List expenses for a project")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "404", description = "Projet non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{projetId}/depenses", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public List<DepenseProjetDto> getDepenses(
-            @Parameter(description = "ID du projet", required = true)
+            @Parameter(description = "Project ID", required = true)
             @PathVariable("projetId") Long projetId) {
         return projetService.getDepensesByProjet(projetId);
     }
 
-    // ── Partenaires ──────────────────────────────────────────────────────────
-
-    @Operation(summary = "Ajouter un partenaire à un projet")
+    @Operation(summary = "Add a partner to a project")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Partenaire ajouté"),
-            @ApiResponse(responseCode = "404", description = "Projet non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Partner added"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PostMapping(value = "/{projetId}/partenaires", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(value = "/{projetId}/partenaires", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public PartenaireProjetDto addPartenaire(
-            @Parameter(description = "ID du projet", required = true)
+            @Parameter(description = "Project ID", required = true)
             @PathVariable("projetId") Long projetId,
             @Valid @RequestBody PartenaireProjetDto dto) {
         return projetService.addPartenaire(projetId, dto);
     }
 
-    @Operation(summary = "Modifier un partenaire")
+    @Operation(summary = "Update a partner")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Partenaire modifié"),
-            @ApiResponse(responseCode = "404", description = "Partenaire non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Partner updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Partner not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PutMapping(value = "/partenaires/{partenaireId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PutMapping(value = "/partenaires/{partenaireId}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public PartenaireProjetDto updatePartenaire(
-            @Parameter(description = "ID du partenaire", required = true)
+            @Parameter(description = "Partner ID", required = true)
             @PathVariable("partenaireId") Long partenaireId,
             @Valid @RequestBody PartenaireProjetDto dto) {
         return projetService.updatePartenaire(partenaireId, dto);
     }
 
-    @Operation(summary = "Supprimer un partenaire")
+    @Operation(summary = "Delete a partner")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Partenaire supprimé"),
-            @ApiResponse(responseCode = "404", description = "Partenaire non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Partner deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Partner not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @DeleteMapping(value = "/partenaires/{partenaireId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deletePartenaire(
-            @Parameter(description = "ID du partenaire", required = true)
+            @Parameter(description = "Partner ID", required = true)
             @PathVariable("partenaireId") Long partenaireId) {
         projetService.deletePartenaire(partenaireId);
     }
 
-    @Operation(summary = "Lister les partenaires d'un projet")
+    @Operation(summary = "List partners for a project")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "404", description = "Projet non trouvé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Project not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{projetId}/partenaires", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public List<PartenaireProjetDto> getPartenaires(
-            @Parameter(description = "ID du projet", required = true)
+            @Parameter(description = "Project ID", required = true)
             @PathVariable("projetId") Long projetId) {
         return projetService.getPartenairesByProjet(projetId);
     }

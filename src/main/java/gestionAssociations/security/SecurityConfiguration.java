@@ -36,7 +36,7 @@ public class SecurityConfiguration {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> {
 
-                    // Swagger
+                    // Swagger documentation
                     auth.requestMatchers(
                             "/v3/api-docs/**",
                             "/api-docs/**",
@@ -46,13 +46,13 @@ public class SecurityConfiguration {
                     ).permitAll();
 
                     auth
-                            // Auth publique
+                            // Public authentication endpoints
                             .requestMatchers("/api/auth/**").permitAll()
 
-                            // Calendar public
+                            // Public calendar feed
                             .requestMatchers(HttpMethod.GET, "/v1/calendar/feed/**").permitAll()
 
-                            // Contact public
+                            // Public contact form
                             .requestMatchers(HttpMethod.POST, "/v1/emails-envoyes/contact").permitAll()
 
                             // Calendar
@@ -69,10 +69,10 @@ public class SecurityConfiguration {
                             .requestMatchers(HttpMethod.GET,    "/v1/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.DELETE, "/v1/users/**").hasRole("SUPER_ADMIN")
 
-                            // Rôles
+                            // Roles
                             .requestMatchers("/v1/roles/**").hasRole("SUPER_ADMIN")
 
-                            // Cotisations — règles spécifiques AVANT la règle générale
+                            // Contributions — specific rules placed BEFORE the general rule
                             .requestMatchers(HttpMethod.GET, "/v1/cotisations/suivi").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.GET, "/v1/cotisations/non-cotisants").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers("/v1/cotisations/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
@@ -89,14 +89,14 @@ public class SecurityConfiguration {
                             .requestMatchers(HttpMethod.PUT,    "/v1/members/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.DELETE, "/v1/members/**").hasRole("SUPER_ADMIN")
 
-                            // Bureaux
+                            // Bureaus
                             .requestMatchers(HttpMethod.GET,    "/v1/bureaux/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.POST,   "/v1/bureaux/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.PUT,    "/v1/bureaux/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.PATCH,  "/v1/bureaux/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.DELETE, "/v1/bureaux/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
 
-                            // Projets ✅ ajouté
+                            // Projects
                             .requestMatchers(HttpMethod.GET,    "/v1/projets/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.POST,   "/v1/projets/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.PUT,    "/v1/projets/**").hasAnyRole("ADMIN", "SUPER_ADMIN")

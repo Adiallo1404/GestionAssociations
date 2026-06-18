@@ -1,38 +1,53 @@
 package gestionAssociations.repository;
 
 import com.querydsl.core.BooleanBuilder;
+import gestionAssociations.dto.filter.CotisationConfigFilter;
 import gestionAssociations.entity.CotisationConfigEntity;
 import gestionAssociations.entity.QCotisationConfigEntity;
-import io.micrometer.common.lang.NonNull;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.querydsl.QuerydslPredicateExecutor;
+import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
-import java.util.List;
 import java.util.Optional;
 
 @Repository
-public interface CotisationConfigRepository extends JpaRepository<CotisationConfigEntity, Long>, QuerydslPredicateExecutor<CotisationConfigEntity> {
-
+public interface CotisationConfigRepository extends JpaRepository<CotisationConfigEntity, Long>,
+        QuerydslPredicateExecutor<CotisationConfigEntity> {
 
     Optional<CotisationConfigEntity> findByAssociationId(Long associationId);
 
     boolean existsByAssociationId(Long associationId);
 
+    // Requires an active transaction — used during association cleanup/deletion
+    @Transactional
     void deleteByAssociationId(Long associationId);
 
-    default Page<CotisationConfigEntity> findAllByFilters(CotisationConfigEntity.Periodicite periodicite, Integer jourLimitePaiement, @NonNull Pageable pageable) {
+    /**
+     * Returns a paginated list of cotisation configurations matching the given filters.
+     * All filter fields are optional — only non-null values are applied as predicates.
+     *
+     * @param filter   the filter criteria (must not be null)
+     * @param pageable pagination and sorting information
+     * @return a page of matching configurations
+     */
+    default Page<CotisationConfigEntity> findAllByFilters(@NonNull CotisationConfigFilter filter,
+                                                          @NonNull Pageable pageable) {
         BooleanBuilder builder = new BooleanBuilder();
 
-        if (periodicite != null) {
-            builder.and(QCotisationConfigEntity.cotisationConfigEntity.periodicite.eq(periodicite));
+        // Filter by payment frequency
+        if (filter.getPeriodicite() != null) {
+            builder.and(QCotisationConfigEntity.cotisationConfigEntity.periodicite
+                    .eq(filter.getPeriodicite()));
         }
 
-        if (jourLimitePaiement != null) {
-            builder.and(QCotisationConfigEntity.cotisationConfigEntity.jourLimitePaiement.eq(jourLimitePaiement));
+        // Filter by payment due day (1–31)
+        if (filter.getJourLimitePaiement() != null) {
+            builder.and(QCotisationConfigEntity.cotisationConfigEntity.jourLimitePaiement
+                    .eq(filter.getJourLimitePaiement()));
         }
 
         return this.findAll(builder, pageable);

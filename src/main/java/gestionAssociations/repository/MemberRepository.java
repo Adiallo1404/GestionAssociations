@@ -20,15 +20,17 @@ import java.util.Optional;
 @Repository
 public interface MemberRepository extends JpaRepository<MemberEntity, Long>, QuerydslPredicateExecutor<MemberEntity> {
 
+    // Convenience queries used for lightweight lookups outside of the filter API
     List<MemberEntity> findByActiveTrue();
     List<MemberEntity> findByAssociationId(Long associationId);
-    Optional<MemberEntity> findByEmail(String email);
     List<MemberEntity> findByAssociationIdAndActiveTrue(Long associationId);
+    Optional<MemberEntity> findByEmail(String email);
 
+    // Eagerly fetches the association to avoid N+1 when association data is needed
     @Query("SELECT m FROM MemberEntity m LEFT JOIN FETCH m.association WHERE m.id = :id")
     Optional<MemberEntity> findByIdWithAssociation(@Param("id") Long id);
 
-    // ✅ NOUVEAU — Membres sans cotisation PAYEE sur une période donnée
+    // Returns active members who have no PAYEE cotisation within the given period
     @Query("""
         SELECT m FROM MemberEntity m
         WHERE m.association.id = :associationId
@@ -47,7 +49,8 @@ public interface MemberRepository extends JpaRepository<MemberEntity, Long>, Que
             @Param("fin") LocalDate fin
     );
 
-    // ✅ NOUVEAU — Tous les membres avec leur cotisation sur une période (null si aucune)
+    // Returns [MemberEntity, CotisationEntity or null] pairs for all active members
+    // within the given period. CotisationEntity is null when no matching cotisation exists.
     @Query("""
         SELECT m, c FROM MemberEntity m
         LEFT JOIN CotisationEntity c
@@ -83,15 +86,23 @@ public interface MemberRepository extends JpaRepository<MemberEntity, Long>, Que
         if (filter.getActive() != null)
             builder.and(QMemberEntity.memberEntity.active.eq(filter.getActive()));
 
+        // Single association filter takes precedence over the set-based filter
         if (filter.getAssociationId() != null)
             builder.and(QMemberEntity.memberEntity.association.id.eq(filter.getAssociationId()));
-
-        if (filter.getMembershipDate() != null)
-            builder.and(QMemberEntity.memberEntity.membershipDate.eq(filter.getMembershipDate()));
-
-        if (filter.getAssociationIds() != null && !filter.getAssociationIds().isEmpty()) {
+        else if (filter.getAssociationIds() != null && !filter.getAssociationIds().isEmpty())
             builder.and(QMemberEntity.memberEntity.association.id.in(filter.getAssociationIds()));
-        }
+
+        if (filter.getMembershipDateFrom() != null)
+            builder.and(QMemberEntity.memberEntity.membershipDate.goe(filter.getMembershipDateFrom()));
+
+        if (filter.getMembershipDateTo() != null)
+            builder.and(QMemberEntity.memberEntity.membershipDate.loe(filter.getMembershipDateTo()));
+
+        if (filter.getCreatedAtFrom() != null)
+            builder.and(QMemberEntity.memberEntity.createdAt.goe(filter.getCreatedAtFrom()));
+
+        if (filter.getCreatedAtTo() != null)
+            builder.and(QMemberEntity.memberEntity.createdAt.loe(filter.getCreatedAtTo()));
 
         return this.findAll(builder, pageable);
     }

@@ -1,9 +1,9 @@
 package gestionAssociations.entity;
 
-
+import gestionAssociations.enums.StatutMembre;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
@@ -17,59 +17,42 @@ import java.time.LocalDateTime;
 @ToString(exclude = {"member", "association", "modifiePar"})
 public class MemberHistoryEntity {
 
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "ancien_statut", length = 20)
-    StatutMembre ancienStatut;  // null si c'est une création
+    private StatutMembre ancienStatut;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "nouveau_statut", nullable = false, length = 20)
-    @NotNull
-    StatutMembre nouveauStatut;
+    private StatutMembre nouveauStatut;
 
-    @Column(name = "motif", length = 255)
-    String motif;  // raison du changement (ex: "Non-paiement cotisation")
+    @Column(length = 255)
+    private String motif;
 
-    @Column(name = "date_changement", updatable = false)
-    LocalDateTime dateChangement;
+    // Automatically set by Hibernate on insert; never updated
+    @CreationTimestamp
+    @Column(name = "date_changement", updatable = false, nullable = false)
+    private LocalDateTime dateChangement;
 
-    // 🔵 Membre concerné
+    // Member whose status changed
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-            name = "member_id",
-            nullable = false,
-            foreignKey = @ForeignKey(name = "fk_history_member")
-    )
-    MemberEntity member;
+    @JoinColumn(name = "member_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_history_member"))
+    private MemberEntity member;
 
-    // 🔵 Association concernée
+    // Association in which the change occurred
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-            name = "association_id",
-            nullable = false,
-            foreignKey = @ForeignKey(name = "fk_history_association")
-    )
-    AssociationEntity association;
+    @JoinColumn(name = "association_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_history_association"))
+    private AssociationEntity association;
 
-    // 🔵 Qui a fait le changement
+    // User who triggered the change; null if the change was automatic (scheduler)
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(
-            name = "modifie_par",
-            foreignKey = @ForeignKey(name = "fk_history_user")
-    )
-    UserEntity modifiePar;  // null si changement automatique (scheduler)
-
-    @PrePersist
-    public void prePersist() {
-        this.dateChangement = LocalDateTime.now();
-    }
-
-    public enum StatutMembre {
-        ACTIF, INACTIF, ANCIEN, SUSPENDU
-    }
+    @JoinColumn(name = "modifie_par",
+            foreignKey = @ForeignKey(name = "fk_history_user"))
+    private UserEntity modifiePar;
 }

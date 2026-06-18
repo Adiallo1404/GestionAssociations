@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 
@@ -15,41 +17,39 @@ import java.time.LocalDateTime;
 @Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString(exclude = {"association"})
+@EntityListeners(AuditingEntityListener.class)
 public class EmailEnvoyeEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
     @Column(name = "nom_expediteur", length = 100)
-    String nomExpediteur;
+    private String nomExpediteur;
 
     @NotBlank
     @Email
     @Column(nullable = false)
-    String destinataire;
+    private String destinataire;
 
     @NotBlank
     @Column(nullable = false, length = 255)
-    String sujet;
+    private String sujet;
 
     @Column(columnDefinition = "TEXT")
-    String contenu;
+    private String contenu;
 
+    @CreatedDate
     @Column(name = "date_envoi", updatable = false)
-    LocalDateTime dateEnvoi;
+    private LocalDateTime dateEnvoi;
 
     @Column(name = "statut_envoi", length = 20)
-    String statutEnvoi; // "SUCCES" ou "ECHEC"
+    private String statutEnvoi;
 
-    // 🔵 Relation avec l'association
+    // Association the email was sent from
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "association_id", foreignKey = @ForeignKey(name = "fk_email_association"))
-    AssociationEntity association;
-
-    @PrePersist
-    public void prePersist() {
-        this.dateEnvoi = LocalDateTime.now();
-    }
+    @JoinColumn(name = "association_id",
+            foreignKey = @ForeignKey(name = "fk_email_association"))
+    private AssociationEntity association;
 }

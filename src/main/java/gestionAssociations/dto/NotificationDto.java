@@ -1,7 +1,10 @@
 package gestionAssociations.dto;
 
-import gestionAssociations.entity.NotificationEntity.TypeNotification;
-import gestionAssociations.entity.NotificationEntity.StatutNotification;
+import com.fasterxml.jackson.annotation.JsonProperty;
+import gestionAssociations.enums.StatutNotification;
+import gestionAssociations.enums.TypeNotification;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -15,29 +18,42 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class NotificationDto {
 
-    Long id;
+    private Long id;
 
-    String titre;
+    @NotBlank(message = "Title is required")
+    private String titre;
 
-    String message;
+    @NotBlank(message = "Message is required")
+    private String message;
 
-    TypeNotification typeNotification;
+    @NotNull(message = "Notification type is required")
+    private TypeNotification typeNotification;
 
-    StatutNotification statut;
+    // Defaults to NON_LUE on creation — updated via dedicated read/archive endpoints
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private StatutNotification statut;
 
-    LocalDateTime dateCreation;
+    // Set automatically by the server on creation — not writable by the client
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime dateCreation;
 
-    LocalDateTime dateLecture;
+    // Set automatically when the notification is marked as read
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime dateLecture;
 
-    LocalDateTime dateExpiration;
+    private LocalDateTime dateExpiration;
 
-    String lienAction;
+    private String lienAction;
 
-    Boolean envoyeeParEmail;
+    // Set by the notification service when the email is actually sent
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private Boolean envoyeeParEmail;
 
-    Long associationId;
+    @NotNull(message = "Association ID is required")
+    private Long associationId;
 
-    Long destinataireId;
+    @NotNull(message = "Recipient ID is required")
+    private Long destinataireId;
 
-    Long memberId;
+    private Long memberId;
 }

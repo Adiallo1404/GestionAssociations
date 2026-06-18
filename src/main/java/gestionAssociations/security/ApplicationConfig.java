@@ -1,6 +1,5 @@
 package gestionAssociations.security;
 
-import gestionAssociations.entity.UserEntity;
 import gestionAssociations.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -24,11 +23,11 @@ public class ApplicationConfig {
     @Bean
     public UserDetailsService userDetailsService() {
         return username -> {
-            UserEntity user = userRepository.findByEmail(username)
-                    .orElseThrow(() -> new UsernameNotFoundException("Utilisateur non trouvé : " + username));
-
-            // C'est ici que la magie opère : on transforme l'entité en CustomUserDetails
-            return new CustomUserDetails(user);
+            // Load user by email and wrap in CustomUserDetails for Spring Security
+            return new CustomUserDetails(
+                    userRepository.findByEmail(username)
+                            .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username))
+            );
         };
     }
 
@@ -37,6 +36,7 @@ public class ApplicationConfig {
         DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
         provider.setUserDetailsService(userDetailsService());
         provider.setPasswordEncoder(passwordEncoder());
+        // Propagate UsernameNotFoundException instead of hiding it as BadCredentialsException
         provider.setHideUserNotFoundExceptions(false);
         return provider;
     }
@@ -53,13 +53,5 @@ public class ApplicationConfig {
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-    }
-
-
-    public class GenerateHash {
-        public static void main(String[] args) {
-            BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
-            System.out.println(encoder.encode("Password123!"));
-        }
     }
 }

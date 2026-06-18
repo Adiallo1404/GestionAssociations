@@ -6,6 +6,7 @@ import gestionAssociations.entity.LienPartageEntity;
 import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.LienPartageMapper;
+import gestionAssociations.repository.AssociationRepository;
 import gestionAssociations.repository.DocumentRepository;
 import gestionAssociations.repository.LienPartageRepository;
 import gestionAssociations.repository.UserRepository;
@@ -17,10 +18,10 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
 import java.util.UUID;
 
 @Slf4j
@@ -34,41 +35,32 @@ public class LienPartageServiceImpl implements LienPartageService {
     static final String DOCUMENT = "Document";
     static final String USER     = "User";
 
-    final LienPartageRepository lienPartageRepository;
-    final DocumentRepository    documentRepository;
-    final UserRepository        userRepository;
-    final LienPartageMapper     lienPartageMapper;
-    final SecurityUtils         securityUtils; // ✅ AJOUTÉ
+    LienPartageRepository lienPartageRepository;
+    DocumentRepository    documentRepository;
+    UserRepository        userRepository;
+    AssociationRepository associationRepository;
+    LienPartageMapper     lienPartageMapper;
+    SecurityUtils         securityUtils;
 
     @Override
     public LienPartageDto createLien(LienPartageDto dto) {
 
-        if (dto.getDocumentId() == null) {
-            throw new IllegalArgumentException("DocumentId is required");
-        }
-
         DocumentEntity document = getDocumentOrThrow(dto.getDocumentId());
 
-        // ✅ ADMIN ne peut créer un lien que pour ses associations
+        // Non-super-admins can only create links for their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(document.getAssociation().getId());
         }
 
-        UserEntity creePar = dto.getCreeParId() != null ? getUserOrThrow(dto.getCreeParId()) : null;
+        // Creator is set from the security context — never trust the DTO
+        UserEntity creePar = getUserOrThrow(securityUtils.getCurrentUserId());
 
         LienPartageEntity entity = lienPartageMapper.toEntity(dto);
         entity.setDocument(document);
         entity.setCreePar(creePar);
 
-        // ✅ Auto-génération du token si non fourni
-        if (entity.getToken() == null || entity.getToken().isBlank()) {
-            entity.setToken(UUID.randomUUID().toString());
-        } else {
-            Optional<LienPartageEntity> exist = lienPartageRepository.findByToken(entity.getToken());
-            if (exist.isPresent()) {
-                throw new IllegalArgumentException("Token already exists");
-            }
-        }
+        // Always generate a unique token server-side
+        entity.setToken(generateUniqueToken());
 
         LienPartageEntity saved = lienPartageRepository.save(entity);
         log.info("createLien ok - id: {}, documentId: {}, token: {}",
@@ -82,7 +74,7 @@ public class LienPartageServiceImpl implements LienPartageService {
 
         LienPartageEntity entity = getLienOrThrow(id);
 
-        // ✅ ADMIN ne voit que les liens de ses associations
+        // Non-super-admins can only see links from their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(entity.getDocument().getAssociation().getId());
         }
@@ -94,7 +86,7 @@ public class LienPartageServiceImpl implements LienPartageService {
     @Override
     @Transactional(readOnly = true)
     public LienPartageDto getLienByToken(String token) {
-        // ✅ Accessible à tous (USER accède via token)
+        // Publicly accessible — users access documents via token
         LienPartageEntity entity = lienPartageRepository.findByToken(token)
                 .orElseThrow(() -> new ResourceNotFoundException(LIEN, "token", token));
         log.info("getLienByToken ok - token: {}", token);
@@ -102,48 +94,55 @@ public class LienPartageServiceImpl implements LienPartageService {
     }
 
     @Override
-    public LienPartageDto deleteLien(Long id) {
+    public void deleteLien(Long id) {
 
         LienPartageEntity entity = getLienOrThrow(id);
 
-        // ✅ ADMIN ne peut supprimer que ses liens
+        // Non-super-admins can only delete links from their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(entity.getDocument().getAssociation().getId());
         }
 
-        LienPartageDto deletedDto = lienPartageMapper.toDto(entity);
         lienPartageRepository.delete(entity);
         log.info("deleteLien ok - id: {}", id);
-        return deletedDto;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Page<LienPartageDto> getLiensByFilters(Long documentId, Long creeParId,
                                                   Boolean actif, Pageable pageable) {
-        // ✅ ADMIN ne voit que les liens de ses associations (filtrage via creeParId)
+
+        // Admins can only see links they created
         Long filteredCreeParId = creeParId;
         if (!securityUtils.isSuperAdmin() && !securityUtils.isUser()) {
             filteredCreeParId = securityUtils.getCurrentUserId();
         }
 
-        Page<LienPartageEntity> entities = lienPartageRepository
-                .findAllByFilters(documentId, filteredCreeParId, actif, pageable);
+        Page<LienPartageDto> page = lienPartageRepository
+                .findAllByFilters(documentId, filteredCreeParId, actif, pageable)
+                .map(lienPartageMapper::toDto);
 
-        log.info("getLiensByFilters ok - total: {}", entities.getTotalElements());
-        return entities.map(lienPartageMapper::toDto);
+        log.info("getLiensByFilters ok - total: {}", page.getTotalElements());
+        return page;
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers privés
-    // -------------------------------------------------------------------------
+    // Generates a unique token — retries if a collision occurs (extremely rare with UUID)
+    private String generateUniqueToken() {
+        String token;
+        do {
+            token = UUID.randomUUID().toString();
+        } while (lienPartageRepository.findByToken(token).isPresent());
+        return token;
+    }
 
+    /**
+     * Verifies that the currently authenticated user belongs to the given association.
+     * Throws AccessDeniedException if the check fails — mapped to 403 by Spring Security.
+     */
     private void checkAdminOwnsAssociation(Long associationId) {
-        UserEntity currentUser = securityUtils.getCurrentUser();
-        boolean owns = currentUser.getUserAssociationRoles().stream()
-                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
-        if (!owns) {
-            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        if (!associationRepository.existsByIdAndUserAssociationRolesUserId(
+                associationId, securityUtils.getCurrentUser().getId())) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
         }
     }
 

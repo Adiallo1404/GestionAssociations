@@ -1,6 +1,7 @@
 package gestionAssociations.services.impl;
 
 import gestionAssociations.dto.MemberHistoryDto;
+import gestionAssociations.dto.filter.MemberHistoryFilter;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.MemberEntity;
 import gestionAssociations.entity.MemberHistoryEntity;
@@ -10,7 +11,6 @@ import gestionAssociations.mapper.MemberHistoryMapper;
 import gestionAssociations.repository.AssociationRepository;
 import gestionAssociations.repository.MemberHistoryRepository;
 import gestionAssociations.repository.MemberRepository;
-import gestionAssociations.repository.UserRepository;
 import gestionAssociations.security.SecurityUtils;
 import gestionAssociations.services.MemberHistoryService;
 import lombok.AccessLevel;
@@ -19,6 +19,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,30 +36,26 @@ public class MemberHistoryServiceImpl implements MemberHistoryService {
     static final String HISTORY     = "MemberHistory";
     static final String MEMBER      = "Member";
     static final String ASSOCIATION = "Association";
-    static final String USER        = "User";
 
     MemberHistoryRepository memberHistoryRepository;
     MemberRepository        memberRepository;
     AssociationRepository   associationRepository;
-    UserRepository          userRepository;
     MemberHistoryMapper     memberHistoryMapper;
-    SecurityUtils           securityUtils; // ✅ AJOUTÉ
+    SecurityUtils           securityUtils;
 
     @Override
     public MemberHistoryDto createHistory(MemberHistoryDto dto) {
 
-        if (dto.getMemberId() == null || dto.getAssociationId() == null || dto.getNouveauStatut() == null) {
-            throw new IllegalArgumentException("MemberId, AssociationId, and NouveauStatut are required");
-        }
-
-        // ✅ ADMIN ne peut créer que dans ses associations
+        // Admins can only create history entries within their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(dto.getAssociationId());
         }
 
         MemberEntity      member      = getMemberOrThrow(dto.getMemberId());
         AssociationEntity association = getAssociationOrThrow(dto.getAssociationId());
-        UserEntity        modifiePar  = dto.getModifieParId() != null ? getUserOrThrow(dto.getModifieParId()) : null;
+
+        // Author is always set from the security context; never trusted from the request
+        UserEntity modifiePar = securityUtils.getCurrentUser();
 
         MemberHistoryEntity entity = memberHistoryMapper.toEntity(dto);
         entity.setMember(member);
@@ -78,11 +75,12 @@ public class MemberHistoryServiceImpl implements MemberHistoryService {
 
         MemberHistoryEntity entity = getHistoryOrThrow(id);
 
-        // ✅ USER ne voit que son propre historique
         if (!securityUtils.isSuperAdmin()) {
             if (securityUtils.isUser()) {
+                // Users can only view history entries related to their own member record
                 checkUserOwnsHistory(entity);
             } else {
+                // Admins can only view history entries from their own associations
                 checkAdminOwnsAssociation(entity.getAssociation().getId());
             }
         }
@@ -92,69 +90,55 @@ public class MemberHistoryServiceImpl implements MemberHistoryService {
     }
 
     @Override
-    public MemberHistoryDto deleteHistory(Long id) {
+    public void deleteHistory(Long id) {
 
         MemberHistoryEntity entity = getHistoryOrThrow(id);
 
-        // ✅ ADMIN ne peut supprimer que dans ses associations
+        // Admins can only delete history entries within their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
 
-        MemberHistoryDto deletedDto = memberHistoryMapper.toDto(entity);
         memberHistoryRepository.delete(entity);
         log.info("deleteHistory ok - id: {}", id);
-        return deletedDto;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<MemberHistoryDto> getHistoriesByFilters(Long memberId, Long associationId,
-                                                        MemberHistoryEntity.StatutMembre nouveauStatut,
-                                                        Long modifieParId, Pageable pageable) {
-        Long filteredMemberId      = memberId;
-        Long filteredAssociationId = associationId;
+    public Page<MemberHistoryDto> getHistoriesByFilters(MemberHistoryFilter filter, Pageable pageable) {
 
         if (!securityUtils.isSuperAdmin()) {
             UserEntity currentUser = securityUtils.getCurrentUser();
 
             if (securityUtils.isUser()) {
-                // ✅ USER ne voit que son propre historique
-                filteredMemberId = currentUser.getId();
+                // Users can only see history entries related to their own member record
+                filter.setMemberId(currentUser.getId());
             } else {
-                // ✅ ADMIN ne voit que les historiques de ses associations
-                if (filteredAssociationId != null) {
-                    checkAdminOwnsAssociation(filteredAssociationId);
+                // Admins are scoped to all their associations; validate the requested one if provided
+                if (filter.getAssociationId() != null) {
+                    checkAdminOwnsAssociation(filter.getAssociationId());
                 } else {
                     Set<Long> associationIds = currentUser.getUserAssociationRoles().stream()
                             .map(uar -> uar.getAssociation().getId())
                             .collect(Collectors.toSet());
-                    // Prend la première association si pas de filtre
-                    filteredAssociationId = associationIds.stream().findFirst().orElse(null);
+                    filter.setAssociationIds(associationIds);
                 }
             }
         }
 
-        Page<MemberHistoryEntity> entities = memberHistoryRepository
-                .findAllByFilters(filteredMemberId, filteredAssociationId,
-                        nouveauStatut, modifieParId, pageable);
+        Page<MemberHistoryDto> page = memberHistoryRepository
+                .findAllByFilters(filter, pageable)
+                .map(memberHistoryMapper::toDto);
 
-        log.info("getHistoriesByFilters ok - memberId: {}, associationId: {}, total: {}",
-                filteredMemberId, filteredAssociationId, entities.getTotalElements());
-
-        return entities.map(memberHistoryMapper::toDto);
+        log.info("getHistoriesByFilters ok - total: {}", page.getTotalElements());
+        return page;
     }
 
-    // -------------------------------------------------------------------------
-    // Helpers privés
-    // -------------------------------------------------------------------------
+    // Private helpers
 
     private void checkAdminOwnsAssociation(Long associationId) {
-        UserEntity currentUser = securityUtils.getCurrentUser();
-        boolean owns = currentUser.getUserAssociationRoles().stream()
-                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
-        if (!owns) {
-            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        if (!belongsToAssociation(associationId)) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
         }
     }
 
@@ -162,8 +146,13 @@ public class MemberHistoryServiceImpl implements MemberHistoryService {
         Long currentUserId = securityUtils.getCurrentUserId();
         if (history.getMember() == null
                 || !history.getMember().getId().equals(currentUserId)) {
-            throw new SecurityException("Accès refusé : ce n'est pas votre historique");
+            throw new AccessDeniedException("Access denied: this history entry does not belong to you");
         }
+    }
+
+    private boolean belongsToAssociation(Long associationId) {
+        return securityUtils.getCurrentUser().getUserAssociationRoles().stream()
+                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
     }
 
     private MemberHistoryEntity getHistoryOrThrow(Long id) {
@@ -179,10 +168,5 @@ public class MemberHistoryServiceImpl implements MemberHistoryService {
     private AssociationEntity getAssociationOrThrow(Long id) {
         return associationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, id));
-    }
-
-    private UserEntity getUserOrThrow(Long id) {
-        return userRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(USER, id));
     }
 }

@@ -1,10 +1,13 @@
 package gestionAssociations.entity;
 
-
 import jakarta.persistence.*;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
+import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+
 import java.time.LocalDateTime;
 
 @Entity
@@ -15,57 +18,54 @@ import java.time.LocalDateTime;
 @Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString(exclude = {"document", "creePar"})
+@EntityListeners(AuditingEntityListener.class)
 public class LienPartageEntity {
-
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
-    @NotBlank(message = "Le token est obligatoire")
+    @NotBlank(message = "Token is required")
     @Column(nullable = false, unique = true, length = 255)
-    String token;
+    private String token;
 
-    @NotNull(message = "La date d'expiration est obligatoire")
+    @NotNull(message = "Expiration date is required")
     @Column(name = "date_expiration", nullable = false)
-    LocalDateTime dateExpiration;
+    private LocalDateTime dateExpiration;
 
+    @CreatedDate
     @Column(name = "date_creation", updatable = false)
-    LocalDateTime dateCreation;
+    private LocalDateTime dateCreation;
 
     @Column(name = "date_utilisation")
-    LocalDateTime dateUtilisation;
+    private LocalDateTime dateUtilisation;
 
+    @Min(1)
     @Column(name = "nombre_acces_max")
     @Builder.Default
-    Integer nombreAccesMax = 1;
+    private Integer nombreAccesMax = 1;
 
     @Column(name = "nombre_acces_actuel")
     @Builder.Default
-    Integer nombreAccesActuel = 0;
+    private Integer nombreAccesActuel = 0;
 
     @Column(nullable = false)
     @Builder.Default
-    Boolean actif = true;
+    private Boolean actif = true;
 
-    // 🔵 Document concerné
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "document_id", nullable = false, foreignKey = @ForeignKey(name = "fk_lien_document"))
-    DocumentEntity document;
+    @JoinColumn(name = "document_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_lien_document"))
+    private DocumentEntity document;
 
-    // 🔵 Créé par quel utilisateur
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "cree_par", foreignKey = @ForeignKey(name = "fk_lien_user"))
-    UserEntity creePar;
+    @JoinColumn(name = "cree_par",
+            foreignKey = @ForeignKey(name = "fk_lien_user"))
+    private UserEntity creePar;
 
-    @PrePersist
-    public void prePersist() {
-        this.dateCreation = LocalDateTime.now();
-    }
-
-    // 🔵 Vérifie si le lien est encore valide
-    public boolean isValide() {
+    // Returns true if the link is still active, not expired, and within access limits
+    public boolean isValid() {
         return actif
                 && LocalDateTime.now().isBefore(dateExpiration)
                 && (nombreAccesMax == null || nombreAccesActuel < nombreAccesMax);

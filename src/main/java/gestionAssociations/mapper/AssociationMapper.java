@@ -3,14 +3,32 @@ package gestionAssociations.mapper;
 import gestionAssociations.dto.AssociationDto;
 import gestionAssociations.entity.AssociationEntity;
 import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 import org.mapstruct.ReportingPolicy;
 
 @Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.IGNORE)
 public interface AssociationMapper {
 
-    // Entity → Dto (pour afficher)
     AssociationDto toDto(AssociationEntity entity);
 
-    // CreateDto → Entity (pour créer)
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "dateCreation", ignore = true)
     AssociationEntity toEntity(AssociationDto dto);
+
+    // Updates modifiable fields only.
+    // id, dateCreation, and all relationships are preserved.
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "dateCreation", ignore = true)
+    @Mapping(target = "userAssociationRoles", ignore = true)
+    @Mapping(target = "members", ignore = true)
+    @Mapping(target = "memberHistories", ignore = true)
+    @Mapping(target = "cotisations", ignore = true)
+    @Mapping(target = "documents", ignore = true)
+    @Mapping(target = "cotisationConfig", ignore = true)
+    @Mapping(target = "notifications", ignore = true)
+    @Mapping(target = "emailsEnvoyes", ignore = true)
+    @Mapping(target = "bureaux", ignore = true)
+    @Mapping(target = "projets", ignore = true)
+    void updateEntity(AssociationDto dto, @MappingTarget AssociationEntity entity);
 }

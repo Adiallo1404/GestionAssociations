@@ -2,55 +2,46 @@ package gestionAssociations.entity;
 
 import gestionAssociations.enums.TypePartenaire;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotBlank;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
-import lombok.ToString;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
+import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 
 @Entity
+@Table(name = "partenaires_projet")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 @ToString(exclude = {"projet"})
-@EntityListeners(AuditingEntityListener.class)
-@Table(name = "partenaires_projet")
 public class PartenaireProjetEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
-    @NotBlank
     @Column(nullable = false)
-    String nom;
+    private String nom;
 
     @Enumerated(EnumType.STRING)
     @Column(length = 50)
-    TypePartenaire type;
+    private TypePartenaire type;
 
     @Column(length = 500)
-    String description;
+    private String description;
 
     @Column(length = 150)
-    String contact;
+    private String contact;
 
-    @Column(name = "date_creation", updatable = false)
-    LocalDateTime dateCreation;
+    // Automatically set by Hibernate on insert; never updated
+    @CreationTimestamp
+    @Column(name = "date_creation", updatable = false, nullable = false)
+    private LocalDateTime dateCreation;
 
-    // 🔵 PROJET
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "projet_id", nullable = false)
-    ProjetEntity projet;
-
-    @PrePersist
-    public void prePersist() {
-        this.dateCreation = LocalDateTime.now();
-    }
+    @JoinColumn(name = "projet_id", nullable = false,
+            foreignKey = @ForeignKey(name = "fk_partenaire_projet"))
+    private ProjetEntity projet;
 }

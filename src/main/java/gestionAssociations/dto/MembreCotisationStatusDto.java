@@ -16,26 +16,25 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class MembreCotisationStatusDto {
 
-    // ── Infos membre ──────────────────────────────────────────────
-    Long      memberId;
-    String    firstName;
-    String    lastName;
-    String    email;
-    String    phone;
+    private Long memberId;
+    private String firstName;
+    private String lastName;
+    private String email;
+    private String phone;
 
-    // ── Infos cotisation (null si aucune cotisation sur la période)
-    Long             cotisationId;
-    BigDecimal       montant;
-    String           devise;
-    StatutCotisation statut;          // null = pas de cotisation créée
-    LocalDate        periodeDebut;
-    LocalDate        periodeFin;
-    LocalDate        dateEcheance;
-    LocalDateTime    datePaiement;
-    String           referencePaiement;
-    BigDecimal       montantPenalite;
+    // Contribution info — null if no contribution exists for the period
+    private Long cotisationId;
+    private BigDecimal montant;
+    private String devise;
+    private StatutCotisation statut;
+    private LocalDate periodeDebut;
+    private LocalDate periodeFin;
+    private LocalDate dateEcheance;
+    private LocalDateTime datePaiement;
+    private String referencePaiement;
+    private BigDecimal montantPenalite;
 
-    // ── Champs calculés ───────────────────────────────────────────
-    Boolean aCotise;   // true uniquement si statut == PAYEE
-    Boolean enRetard;  // true si EN_RETARD, ou échéance dépassée et non PAYEE, ou pas de cotisation
+    // Computed fields
+    private Boolean aCotise;   // true only if statut == PAYEE
+    private Boolean enRetard;  // true if EN_RETARD, overdue and not PAYEE, or no contribution exists
 }

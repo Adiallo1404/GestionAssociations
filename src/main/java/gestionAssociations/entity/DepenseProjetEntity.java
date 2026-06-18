@@ -1,13 +1,11 @@
 package gestionAssociations.entity;
 
 import jakarta.persistence.*;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.EqualsAndHashCode;
-import lombok.NoArgsConstructor;
-import lombok.ToString;
+import lombok.*;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.math.BigDecimal;
@@ -18,8 +16,9 @@ import java.time.LocalDateTime;
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
+@Builder
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
-@ToString(exclude = {"projet"})
+@ToString(exclude = "projet")
 @EntityListeners(AuditingEntityListener.class)
 @Table(name = "depenses_projet")
 public class DepenseProjetEntity {
@@ -27,32 +26,32 @@ public class DepenseProjetEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
     @NotBlank
     @Column(nullable = false)
-    String libelle;
+    private String libelle;
 
     @NotNull
+    @DecimalMin("0.01")
     @Column(nullable = false, precision = 15, scale = 2)
-    BigDecimal montant;
+    private BigDecimal montant;
 
     @Column(name = "date_depense")
-    LocalDate dateDepense;
+    private LocalDate dateDepense;
 
     @Column(length = 500)
-    String description;
+    private String description;
 
+    @CreatedDate
     @Column(name = "date_creation", updatable = false)
-    LocalDateTime dateCreation;
+    private LocalDateTime dateCreation;
 
-    // 🔵 PROJET
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "projet_id", nullable = false)
-    ProjetEntity projet;
-
-    @PrePersist
-    public void prePersist() {
-        this.dateCreation = LocalDateTime.now();
-    }
+    @JoinColumn(
+            name = "projet_id",
+            nullable = false,
+            foreignKey = @ForeignKey(name = "fk_depense_projet")
+    )
+    private ProjetEntity projet;
 }

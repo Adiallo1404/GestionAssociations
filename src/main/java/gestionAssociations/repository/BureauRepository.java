@@ -11,28 +11,61 @@ import java.util.List;
 @Repository
 public interface BureauRepository extends JpaRepository<BureauEntity, Long> {
 
-    // Tous les bureaux d'une association
+    /**
+     * Returns all bureau entries for a given association, including inactive ones.
+     *
+     * @param associationId the ID of the association
+     * @return list of bureau entries
+     */
     List<BureauEntity> findByAssociationId(Long associationId);
 
-    // Tous les bureaux d'un membre
+    /**
+     * Returns all bureau entries held by a given member, including inactive ones.
+     *
+     * @param memberId the ID of the member
+     * @return list of bureau entries
+     */
     List<BureauEntity> findByMemberId(Long memberId);
 
-    // Bureaux actifs d'une association
+    /**
+     * Returns only the active bureau entries for a given association.
+     *
+     * @param associationId the ID of the association
+     * @return list of active bureau entries
+     */
     List<BureauEntity> findByAssociationIdAndActifTrue(Long associationId);
 
-    // Bureaux actifs d'un membre
+    /**
+     * Returns only the active bureau entries held by a given member.
+     *
+     * @param memberId the ID of the member
+     * @return list of active bureau entries
+     */
     List<BureauEntity> findByMemberIdAndActifTrue(Long memberId);
 
-    // Vérifier si un membre a déjà un poste actif dans une association
+    /**
+     * Checks whether a member already holds an active position in a given association.
+     * Used to enforce the rule that a member can only hold one active position at a time.
+     *
+     * @param associationId the ID of the association
+     * @param memberId      the ID of the member
+     * @return true if an active bureau entry exists, false otherwise
+     */
     boolean existsByAssociationIdAndMemberIdAndActifTrue(Long associationId, Long memberId);
 
-    // Récupérer le bureau actif d'une association avec les détails membre
+    /**
+     * Returns the active bureau members of a given association with their full details.
+     * Uses JOIN FETCH to avoid N+1 queries on member and association relations.
+     *
+     * @param associationId the ID of the association
+     * @return list of active bureau entries with member and association details loaded
+     */
     @Query("""
-        SELECT b FROM BureauEntity b
-        LEFT JOIN FETCH b.member
-        LEFT JOIN FETCH b.association
-        WHERE b.association.id = :associationId
-        AND b.actif = true
-    """)
+            SELECT b FROM BureauEntity b
+            LEFT JOIN FETCH b.member
+            LEFT JOIN FETCH b.association
+            WHERE b.association.id = :associationId
+            AND b.actif = true
+            """)
     List<BureauEntity> findBureauActifWithDetails(@Param("associationId") Long associationId);
 }

@@ -33,17 +33,16 @@ public class JwtService {
         return claimsResolver.apply(claims);
     }
 
-    // génère un token sans claims supplémentaires
+    // Generates a token without any extra claims
     public String generateToken(UserDetails userDetails) {
         return generateToken(new HashMap<>(), userDetails);
     }
 
-    // ✅ génère un token avec globalRole ET userId inclus
+    // Generates a token including the global role and user ID claims
     public String generateToken(UserDetails userDetails, String globalRole) {
         Map<String, Object> extraClaims = new HashMap<>();
         extraClaims.put("globalRole", globalRole);
 
-        // ✅ Ajout de l'id utilisateur dans le token
         if (userDetails instanceof CustomUserDetails customUser) {
             extraClaims.put("userId", customUser.getUser().getId());
         }

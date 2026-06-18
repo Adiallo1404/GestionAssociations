@@ -6,8 +6,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,60 +24,58 @@ public class AssociationEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @EqualsAndHashCode.Include
-    Long id;
+    private Long id;
 
     @NotBlank
     @Column(nullable = false)
-    String name;
+    private String name;
 
     @Column(length = 255)
-    String description;
+    private String description;
 
     @Column(length = 150)
-    String city;
+    private String city;
 
+    @CreatedDate
     @Column(name = "date_creation", updatable = false)
-    LocalDateTime dateCreation;
+    private LocalDateTime dateCreation;
 
-    // 🔵 USER ASSOCIATION ROLE
+    // User-association roles
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
-
-    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<MemberEntity> members = new ArrayList<>();
-
-    // 🔵 MEMBER HISTORY
-    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<MemberHistoryEntity> memberHistories = new ArrayList<>();
-
-    // 🔵 COTISATIONS
-    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<CotisationEntity> cotisations = new ArrayList<>();
-
-    // 🔵 DOCUMENTS
-    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<DocumentEntity> documents = new ArrayList<>();
-
-    // 🔵 CONFIG COTISATION (1-1)
-    @OneToOne(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    CotisationConfigEntity cotisationConfig;
-
-    // 🔵 NOTIFICATIONS
-    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<NotificationEntity> notifications = new ArrayList<>();
-
-    // 🔵 EMAILS ENVOYES
-    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<EmailEnvoyeEntity> emailsEnvoyes = new ArrayList<>();
+    private List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();
 
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<BureauEntity> bureaux = new ArrayList<>();
+    private List<MemberEntity> members = new ArrayList<>();
+
+    // Member history
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<MemberHistoryEntity> memberHistories = new ArrayList<>();
+
+    // Contributions
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<CotisationEntity> cotisations = new ArrayList<>();
+
+    // Documents
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<DocumentEntity> documents = new ArrayList<>();
+
+    // Contribution configuration (1-1)
+    @OneToOne(mappedBy = "association", cascade = CascadeType.ALL,
+            orphanRemoval = true, fetch = FetchType.LAZY)
+    private CotisationConfigEntity cotisationConfig;
+
+    // Notifications
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<NotificationEntity> notifications = new ArrayList<>();
+
+    // Sent emails
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<EmailEnvoyeEntity> emailsEnvoyes = new ArrayList<>();
 
     @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
-    List<ProjetEntity> projets = new ArrayList<>();
+    private List<BureauEntity> bureaux = new ArrayList<>();
 
-    @PrePersist
-    public void prePersist() {
-        this.dateCreation = LocalDateTime.now();
-    }
+    @OneToMany(mappedBy = "association", cascade = CascadeType.ALL, orphanRemoval = true)
+    private List<ProjetEntity> projets = new ArrayList<>();
+
 }

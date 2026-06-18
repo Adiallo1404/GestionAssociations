@@ -8,8 +8,10 @@ import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -22,53 +24,65 @@ public class GlobalControllerExceptionHandler {
 
     @ResponseStatus(HttpStatus.CONFLICT)
     @ExceptionHandler(ResourceAlreadyExistException.class)
-    public Error alreadyExist(Exception e) {
+    public ApiError alreadyExist(Exception e) {
         log.error(e.getMessage());
-        return new Error(HttpStatus.CONFLICT.value(), e.getMessage());
+        return new ApiError(HttpStatus.CONFLICT.value(), e.getMessage());
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
     @ExceptionHandler(ResourceNotFoundException.class)
-    public Error notFound(Exception e) {
+    public ApiError notFound(Exception e) {
         log.error(e.getMessage());
-        return new Error(HttpStatus.NOT_FOUND.value(), e.getMessage());
+        return new ApiError(HttpStatus.NOT_FOUND.value(), e.getMessage());
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler({IllegalArgumentException.class, HttpMessageNotReadableException.class})
-    public Error badRequest(Exception e) {
+    public ApiError badRequest(Exception e) {
         log.error(e.getMessage());
-        return new Error(HttpStatus.BAD_REQUEST.value(), e.getMessage());
+        return new ApiError(HttpStatus.BAD_REQUEST.value(), e.getMessage());
+    }
+
+    // Triggered by @Valid validation failures on request bodies
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ApiError validationFailed(MethodArgumentNotValidException e) {
+        List<String> errors = e.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .toList();
+        log.error("Validation failed: {}", errors);
+        return new ApiError(HttpStatus.BAD_REQUEST.value(), "Validation failed", errors);
     }
 
     @ResponseStatus(HttpStatus.FORBIDDEN)
-    @ExceptionHandler(ForbiddenActionException.class)
-    public Error forbiddenAction(Exception e) {
+    @ExceptionHandler({ForbiddenActionException.class, AccessDeniedException.class})
+    public ApiError forbiddenAction(Exception e) {
         log.error(e.getMessage());
-        return new Error(HttpStatus.FORBIDDEN.value(), e.getMessage());
+        return new ApiError(HttpStatus.FORBIDDEN.value(), e.getMessage());
     }
 
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
     @ExceptionHandler({BadCredentialsException.class, UsernameNotFoundException.class})
-    public Error unauthorized(Exception e) {
+    public ApiError unauthorized(Exception e) {
         log.error(e.getMessage());
-        return new Error(HttpStatus.UNAUTHORIZED.value(), "Email ou mot de passe incorrect");
+        return new ApiError(HttpStatus.UNAUTHORIZED.value(), "Invalid email or password");
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(Exception.class)
-    public Error internalError(Exception e) {
+    public ApiError internalError(Exception e) {
         log.error("internalError", e);
-        return new Error(HttpStatus.INTERNAL_SERVER_ERROR.value(), "An unexpected server error occurred.");
+        return new ApiError(HttpStatus.INTERNAL_SERVER_ERROR.value(), "An unexpected server error occurred.");
     }
 
     @Data
     @AllArgsConstructor
-    static class Error {
+    static class ApiError {
         private Integer code;
         private String message;
         private List<String> errors;
-        public Error(Integer code, String message) {
+
+        public ApiError(Integer code, String message) {
             this.code = code;
             this.message = message;
         }

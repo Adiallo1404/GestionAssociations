@@ -4,7 +4,6 @@ import gestionAssociations.dto.BureauDto;
 import gestionAssociations.entity.AssociationEntity;
 import gestionAssociations.entity.BureauEntity;
 import gestionAssociations.entity.MemberEntity;
-import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.BureauMapper;
 import gestionAssociations.repository.AssociationRepository;
@@ -16,6 +15,7 @@ import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,23 +39,19 @@ public class BureauServiceImpl implements BureauService {
     MemberRepository      memberRepository;
     SecurityUtils         securityUtils;
 
-    // -------------------------------------------------------------------------
-    // CRUD
-    // -------------------------------------------------------------------------
-
     @Override
     public BureauDto createBureau(BureauDto bureauDto) {
 
-        // ✅ ADMIN ne peut créer que dans ses associations
+        // Only ADMIN of the association or SUPER_ADMIN can create a bureau entry
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(bureauDto.getAssociationId());
         }
 
-        // ✅ Vérifier qu'il n'y a pas déjà un poste actif pour ce membre dans cette asso
+        // Ensure the member does not already hold an active position in this association
         if (bureauRepository.existsByAssociationIdAndMemberIdAndActifTrue(
                 bureauDto.getAssociationId(), bureauDto.getMemberId())) {
             throw new IllegalStateException(
-                    "Ce membre a déjà un poste actif dans cette association");
+                    "This member already holds an active position in this association");
         }
 
         AssociationEntity association = associationRepository
@@ -71,7 +67,7 @@ public class BureauServiceImpl implements BureauService {
         entity.setMember(member);
 
         BureauEntity saved = bureauRepository.save(entity);
-        log.info("Bureau créé - id: {}, poste: {}", saved.getId(), saved.getPoste());
+        log.info("createBureau ok - id: {}, poste: {}", saved.getId(), saved.getPoste());
         return bureauMapper.toDto(saved);
     }
 
@@ -81,18 +77,14 @@ public class BureauServiceImpl implements BureauService {
         BureauEntity existing = bureauRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(BUREAU, id));
 
-        // ✅ ADMIN ne peut modifier que dans ses associations
+        // Only ADMIN of the association or SUPER_ADMIN can update a bureau entry
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(existing.getAssociation().getId());
         }
 
-        existing.setPoste(bureauDto.getPoste());
-        existing.setDescription(bureauDto.getDescription());
-        existing.setDateDebut(bureauDto.getDateDebut());
-        existing.setDateFin(bureauDto.getDateFin());
-        existing.setActif(bureauDto.isActif());
+        bureauMapper.updateEntity(bureauDto, existing);
 
-        // ✅ Changement de membre si demandé
+        // Reassign member if a new one is provided
         if (bureauDto.getMemberId() != null &&
                 !bureauDto.getMemberId().equals(existing.getMember().getId())) {
             MemberEntity member = memberRepository
@@ -102,7 +94,7 @@ public class BureauServiceImpl implements BureauService {
         }
 
         BureauEntity updated = bureauRepository.save(existing);
-        log.info("Bureau mis à jour - id: {}", updated.getId());
+        log.info("updateBureau ok - id: {}", updated.getId());
         return bureauMapper.toDto(updated);
     }
 
@@ -113,34 +105,31 @@ public class BureauServiceImpl implements BureauService {
         BureauEntity entity = bureauRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(BUREAU, id));
 
-        // ✅ ADMIN et USER ne voient que leur association
+        // ADMIN and USER can only view bureau entries from their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
 
-        log.info("Récupération bureau - id: {}", id);
+        log.info("getBureauById ok - id: {}", id);
         return bureauMapper.toDto(entity);
     }
 
     @Override
-    public BureauDto deleteBureau(Long id) {
+    public void deleteBureau(Long id) {
 
         BureauEntity entity = bureauRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(BUREAU, id));
 
-        // ✅ Seul ADMIN de l'asso ou SUPER_ADMIN peut supprimer
+        // Only ADMIN of the association or SUPER_ADMIN can delete a bureau entry
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
 
         bureauRepository.delete(entity);
-        log.info("Bureau supprimé - id: {}", id);
-        return bureauMapper.toDto(entity);
+        log.info("deleteBureau ok - id: {}", id);
     }
 
-    // -------------------------------------------------------------------------
-    // Lecture
-    // -------------------------------------------------------------------------
+    // Read operations
 
     @Override
     @Transactional(readOnly = true)
@@ -177,7 +166,7 @@ public class BureauServiceImpl implements BureauService {
         MemberEntity member = memberRepository.findById(memberId)
                 .orElseThrow(() -> new ResourceNotFoundException(MEMBER, memberId));
 
-        // ✅ ADMIN et USER ne voient que leur association
+        // ADMIN and USER can only view bureau entries from their own associations
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(member.getAssociation().getId());
         }
@@ -188,16 +177,15 @@ public class BureauServiceImpl implements BureauService {
                 .toList();
     }
 
-    // -------------------------------------------------------------------------
-    // Gestion du statut
-    // -------------------------------------------------------------------------
+    // Status management
 
     @Override
-    public BureauDto cloturerBureau(Long id) {
+    public BureauDto closeBureau(Long id) {
 
         BureauEntity entity = bureauRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(BUREAU, id));
 
+        // Only ADMIN of the association or SUPER_ADMIN can close a bureau entry
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
@@ -206,20 +194,16 @@ public class BureauServiceImpl implements BureauService {
         entity.setDateFin(LocalDate.now());
 
         BureauEntity updated = bureauRepository.save(entity);
-        log.info("Bureau clôturé - id: {}, dateFin: {}", updated.getId(), updated.getDateFin());
+        log.info("closeBureau ok - id: {}, dateFin: {}", updated.getId(), updated.getDateFin());
         return bureauMapper.toDto(updated);
     }
 
-    // -------------------------------------------------------------------------
-    // Helper privé
-    // -------------------------------------------------------------------------
+    // Private helper
 
     private void checkAdminOwnsAssociation(Long associationId) {
-        UserEntity currentUser = securityUtils.getCurrentUser();
-        boolean owns = currentUser.getUserAssociationRoles().stream()
-                .anyMatch(uar -> uar.getAssociation().getId().equals(associationId));
-        if (!owns) {
-            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        if (!associationRepository.existsByIdAndUserAssociationRolesUserId(
+                associationId, securityUtils.getCurrentUser().getId())) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
         }
     }
 }

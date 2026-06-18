@@ -1,6 +1,5 @@
 package gestionAssociations.dto.filter;
 
-
 import gestionAssociations.entity.CotisationEntity;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,23 +17,27 @@ import java.util.Set;
 @AllArgsConstructor
 public class CotisationFilter {
 
-    CotisationEntity.StatutCotisation statut;
+    private CotisationEntity.StatutCotisation statut;
 
-    LocalDate periodeDebut;
+    private LocalDate periodeDebut;
 
-    LocalDate periodeFin;
+    private LocalDate periodeFin;
 
-    LocalDate dateEcheance;
+    private LocalDate dateEcheance;
 
-    LocalDateTime datePaiement;
+    // Filter by payment date range
+    private LocalDateTime datePaiementFrom;
 
-    BigDecimal montantMin;
+    private LocalDateTime datePaiementTo;
 
-    BigDecimal montantMax;
+    private BigDecimal montantMin;
 
-    Long associationId;
+    private BigDecimal montantMax;
 
-    Long memberId;
+    private Long associationId;
 
-    Set<Long> associationIds;
+    private Long memberId;
+
+    // Used by SUPER_ADMIN to filter across multiple associations at once
+    private Set<Long> associationIds;
 }

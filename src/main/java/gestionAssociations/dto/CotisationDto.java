@@ -1,10 +1,8 @@
 package gestionAssociations.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import gestionAssociations.entity.CotisationEntity.StatutCotisation;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.PositiveOrZero;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,6 +10,7 @@ import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Data
 @Builder
@@ -19,36 +18,49 @@ import java.time.LocalDate;
 @AllArgsConstructor
 public class CotisationDto {
 
-    Long id;
+    private Long id;
 
-    @NotNull(message = "Le montant est obligatoire")
-    @Positive(message = "Le montant doit être strictement positif")
-    BigDecimal montant;
+    @NotNull(message = "Amount is required")
+    @Positive(message = "Amount must be strictly positive")
+    private BigDecimal montant;
 
-    @Size(max = 10, message = "La devise ne peut pas dépasser 10 caractères")
-    String devise;
+    @Size(max = 10, message = "Currency must not exceed 10 characters")
+    private String devise;
 
-    @NotNull(message = "Le statut est obligatoire")
-    StatutCotisation statut;
+    @NotNull(message = "Status is required")
+    private StatutCotisation statut;
 
-    @NotNull(message = "La période de début est obligatoire")
-    LocalDate periodeDebut;
+    @NotNull(message = "Start period is required")
+    private LocalDate periodeDebut;
 
-    @NotNull(message = "La période de fin est obligatoire")
-    LocalDate periodeFin;
+    @NotNull(message = "End period is required")
+    private LocalDate periodeFin;
 
+    private LocalDate dateEcheance;
 
-    LocalDate dateEcheance;
+    // Set automatically when the contribution is paid — not writable by the client
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime datePaiement;
 
-    @PositiveOrZero(message = "La pénalité ne peut pas être négative")
-    BigDecimal montantPenalite;
+    @PositiveOrZero(message = "Penalty amount must be zero or positive")
+    private BigDecimal montantPenalite;
 
-    @Size(max = 100, message = "La référence de paiement ne peut pas dépasser 100 caractères")
-    String referencePaiement;
+    @Size(max = 100, message = "Payment reference must not exceed 100 characters")
+    private String referencePaiement;
 
-    @NotNull(message = "L'association est obligatoire")
-    Long associationId;
+    @NotNull(message = "Association is required")
+    private Long associationId;
 
-    @NotNull(message = "Le membre est obligatoire")
-    Long memberId;
+    @NotNull(message = "Member is required")
+    private Long memberId;
+
+    // Set automatically by the server on creation — not writable by the client
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime dateCreation;
+
+    // Validates that periodeFin is strictly after periodeDebut
+    @AssertTrue(message = "End period must be after start period")
+    private boolean isPeriodeValide() {
+        return periodeDebut == null || periodeFin == null || periodeFin.isAfter(periodeDebut);
+    }
 }

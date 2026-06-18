@@ -3,6 +3,7 @@ package gestionAssociations.controllers;
 import gestionAssociations.dto.CotisationDto;
 import gestionAssociations.dto.MembreCotisationStatusDto;
 import gestionAssociations.dto.filter.CotisationFilter;
+import gestionAssociations.entity.CotisationEntity.StatutCotisation;
 import gestionAssociations.services.CotisationService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,95 +26,98 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/v1/cotisations")
-@Tag(name = "Cotisation Controller", description = "Endpoints pour gérer les cotisations")
+@Tag(name = "Cotisation", description = "Endpoints for managing member contributions")
 @RequiredArgsConstructor
 public class CotisationController {
 
-    final CotisationService cotisationService;
+    private final CotisationService cotisationService;
 
-    @Operation(summary = "Créer une cotisation", description = "Crée une cotisation pour un membre")
+    @Operation(summary = "Create a contribution", description = "Creates a new contribution for a member")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "201", description = "Cotisation créée"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "201", description = "Contribution created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public CotisationDto createCotisation(@Valid @RequestBody CotisationDto dto) {
         return cotisationService.createCotisation(dto);
     }
 
-    @Operation(summary = "Mettre à jour une cotisation", description = "Met à jour une cotisation existante")
+    @Operation(summary = "Update a contribution", description = "Updates an existing contribution by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Cotisation mise à jour"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "404", description = "Cotisation non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Contribution updated"),
+            @ApiResponse(responseCode = "400", description = "Invalid request body"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Contribution not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
-    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
+    @PutMapping(value = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public CotisationDto updateCotisation(
-            @Parameter(description = "ID de la cotisation", required = true)
+            @Parameter(description = "Contribution ID", required = true)
             @PathVariable("id") Long id,
             @Valid @RequestBody CotisationDto dto) {
         return cotisationService.updateCotisation(id, dto);
     }
 
-    @Operation(summary = "Récupérer une cotisation par ID", description = "Récupère les détails d'une cotisation")
+    @Operation(summary = "Get a contribution by ID", description = "Returns the details of a contribution")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Cotisation trouvée"),
-            @ApiResponse(responseCode = "404", description = "Cotisation non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Contribution found"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Contribution not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public CotisationDto getCotisationById(
-            @Parameter(description = "ID de la cotisation", required = true)
+            @Parameter(description = "Contribution ID", required = true)
             @PathVariable("id") Long id) {
         return cotisationService.getCotisationById(id);
     }
 
-    @Operation(summary = "Supprimer une cotisation", description = "Supprime une cotisation par ID")
+    @Operation(summary = "Delete a contribution", description = "Deletes a contribution by ID")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "204", description = "Cotisation supprimée"),
-            @ApiResponse(responseCode = "404", description = "Cotisation non trouvée"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "204", description = "Contribution deleted"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "Contribution not found"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @DeleteMapping(value = "/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteCotisation(
-            @Parameter(description = "ID de la cotisation", required = true)
+            @Parameter(description = "Contribution ID", required = true)
             @PathVariable("id") Long id) {
         cotisationService.deleteCotisation(id);
     }
 
-    @Operation(summary = "Lister les cotisations avec filtres", description = "Récupère une liste paginée de cotisations selon plusieurs critères")
+    @Operation(summary = "List contributions with filters", description = "Returns a paginated list of contributions matching the given criteria")
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "400", description = "Requête invalide"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "400", description = "Invalid parameters"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
     @PageableAsQueryParam
-    @ResponseStatus(HttpStatus.OK)
     public Page<CotisationDto> getCotisationsByFilters(
-            @Parameter(description = "Statut de la cotisation") @RequestParam(value = "statut", required = false) String statut,
-            @Parameter(description = "Début de la période") @RequestParam(value = "periodeDebut", required = false) LocalDate periodeDebut,
-            @Parameter(description = "Fin de la période") @RequestParam(value = "periodeFin", required = false) LocalDate periodeFin,
-            @Parameter(description = "Date d'échéance") @RequestParam(value = "dateEcheance", required = false) LocalDate dateEcheance,
-            @Parameter(description = "Date de paiement") @RequestParam(value = "datePaiement", required = false) LocalDateTime datePaiement,
-            @Parameter(description = "Montant minimum") @RequestParam(value = "montantMin", required = false) BigDecimal montantMin,
-            @Parameter(description = "Montant maximum") @RequestParam(value = "montantMax", required = false) BigDecimal montantMax,
-            @Parameter(description = "ID de l'association") @RequestParam(value = "associationId", required = false) Long associationId,
-            @Parameter(description = "ID du membre") @RequestParam(value = "memberId", required = false) Long memberId,
-            @Parameter(hidden = true) Pageable pageable
-    ) {
+            @Parameter(description = "Contribution status") @RequestParam(required = false) StatutCotisation statut,
+            @Parameter(description = "Period start date") @RequestParam(required = false) LocalDate periodeDebut,
+            @Parameter(description = "Period end date") @RequestParam(required = false) LocalDate periodeFin,
+            @Parameter(description = "Due date") @RequestParam(required = false) LocalDate dateEcheance,
+            @Parameter(description = "Payment date from") @RequestParam(required = false) LocalDateTime datePaiementFrom,
+            @Parameter(description = "Payment date to") @RequestParam(required = false) LocalDateTime datePaiementTo,
+            @Parameter(description = "Minimum amount") @RequestParam(required = false) BigDecimal montantMin,
+            @Parameter(description = "Maximum amount") @RequestParam(required = false) BigDecimal montantMax,
+            @Parameter(description = "Association ID") @RequestParam(required = false) Long associationId,
+            @Parameter(description = "Member ID") @RequestParam(required = false) Long memberId,
+            @Parameter(hidden = true) Pageable pageable) {
+
         CotisationFilter filter = CotisationFilter.builder()
-                .statut(statut != null ? Enum.valueOf(gestionAssociations.entity.CotisationEntity.StatutCotisation.class, statut) : null)
+                .statut(statut)
                 .periodeDebut(periodeDebut)
                 .periodeFin(periodeFin)
                 .dateEcheance(dateEcheance)
-                .datePaiement(datePaiement)
+                .datePaiementFrom(datePaiementFrom)
+                .datePaiementTo(datePaiementTo)
                 .montantMin(montantMin)
                 .montantMax(montantMax)
                 .associationId(associationId)
@@ -123,49 +127,39 @@ public class CotisationController {
         return cotisationService.getCotisationsByFilters(filter, pageable);
     }
 
-    // ✅ NOUVEAU — Suivi individuel : tous les membres avec leur statut de cotisation
     @Operation(
-            summary = "Suivi individuel des cotisations",
-            description = "Réservé ADMIN/SUPER_ADMIN — liste tous les membres avec leur statut de cotisation sur une période"
+            summary = "Contribution tracking per member",
+            description = "ADMIN/SUPER_ADMIN only — returns all members with their contribution status for a given period"
     )
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Suivi récupéré"),
-            @ApiResponse(responseCode = "400", description = "Paramètres invalides"),
-            @ApiResponse(responseCode = "403", description = "Accès refusé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "Tracking data retrieved"),
+            @ApiResponse(responseCode = "400", description = "Invalid parameters"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/suivi", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public List<MembreCotisationStatusDto> getSuiviCotisations(
-            @Parameter(description = "ID de l'association", required = true)
-            @RequestParam Long associationId,
-            @Parameter(description = "Début de la période", required = true)
-            @RequestParam LocalDate debut,
-            @Parameter(description = "Fin de la période", required = true)
-            @RequestParam LocalDate fin) {
+            @Parameter(description = "Association ID", required = true) @RequestParam Long associationId,
+            @Parameter(description = "Period start date", required = true) @RequestParam LocalDate debut,
+            @Parameter(description = "Period end date", required = true) @RequestParam LocalDate fin) {
         return cotisationService.getSuiviCotisationsParAssociation(associationId, debut, fin);
     }
 
-    // ✅ NOUVEAU — Membres sans cotisation PAYEE sur la période
     @Operation(
-            summary = "Membres non cotisants",
-            description = "Réservé ADMIN/SUPER_ADMIN — liste les membres sans cotisation PAYEE sur la période donnée"
+            summary = "Non-contributing members",
+            description = "ADMIN/SUPER_ADMIN only — returns members with no PAID contribution for the given period"
     )
     @ApiResponses(value = {
-            @ApiResponse(responseCode = "200", description = "Liste récupérée"),
-            @ApiResponse(responseCode = "400", description = "Paramètres invalides"),
-            @ApiResponse(responseCode = "403", description = "Accès refusé"),
-            @ApiResponse(responseCode = "500", description = "Erreur serveur")
+            @ApiResponse(responseCode = "200", description = "List retrieved"),
+            @ApiResponse(responseCode = "400", description = "Invalid parameters"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "500", description = "Internal server error")
     })
     @GetMapping(value = "/non-cotisants", produces = MediaType.APPLICATION_JSON_VALUE)
-    @ResponseStatus(HttpStatus.OK)
     public List<MembreCotisationStatusDto> getMembresNonCotisants(
-            @Parameter(description = "ID de l'association", required = true)
-            @RequestParam Long associationId,
-            @Parameter(description = "Début de la période", required = true)
-            @RequestParam LocalDate debut,
-            @Parameter(description = "Fin de la période", required = true)
-            @RequestParam LocalDate fin) {
+            @Parameter(description = "Association ID", required = true) @RequestParam Long associationId,
+            @Parameter(description = "Period start date", required = true) @RequestParam LocalDate debut,
+            @Parameter(description = "Period end date", required = true) @RequestParam LocalDate fin) {
         return cotisationService.getMembresNonCotisants(associationId, debut, fin);
     }
 }

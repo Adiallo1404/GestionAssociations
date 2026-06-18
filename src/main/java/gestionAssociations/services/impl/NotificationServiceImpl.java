@@ -2,6 +2,8 @@ package gestionAssociations.services.impl;
 
 import gestionAssociations.dto.NotificationDto;
 import gestionAssociations.entity.*;
+import gestionAssociations.enums.StatutNotification;
+import gestionAssociations.enums.TypeNotification;
 import gestionAssociations.exception.ForbiddenActionException;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.NotificationMapper;
@@ -14,6 +16,7 @@ import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,31 +38,25 @@ public class NotificationServiceImpl implements NotificationService {
     static final String MEMBER       = "Member";
 
     NotificationRepository notificationRepository;
-    AssociationRepository associationRepository;
-    UserRepository userRepository;
-    MemberRepository memberRepository;
-    NotificationMapper notificationMapper;
-    SecurityUtils securityUtils;
-
-    // CREATE
+    AssociationRepository  associationRepository;
+    UserRepository         userRepository;
+    MemberRepository       memberRepository;
+    NotificationMapper     notificationMapper;
+    SecurityUtils          securityUtils;
 
     @Override
     public NotificationDto createNotification(NotificationDto dto) {
 
         if (!securityUtils.isAdminOrSuperAdmin()) {
-            throw new SecurityException("Accès refusé : seul un ADMIN peut créer une notification");
-        }
-
-        if (dto.getAssociationId() == null || dto.getDestinataireId() == null) {
-            throw new IllegalArgumentException("AssociationId and DestinataireId are required");
+            throw new AccessDeniedException("Access denied: only an admin can create a notification");
         }
 
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(dto.getAssociationId());
         }
 
-        AssociationEntity association = getAssociationOrThrow(dto.getAssociationId());
-        UserEntity destinataire = getUserOrThrow(dto.getDestinataireId());
+        AssociationEntity association  = getAssociationOrThrow(dto.getAssociationId());
+        UserEntity        destinataire = getUserOrThrow(dto.getDestinataireId());
 
         NotificationEntity entity = notificationMapper.toEntity(dto);
         entity.setAssociation(association);
@@ -70,13 +67,9 @@ public class NotificationServiceImpl implements NotificationService {
         }
 
         NotificationEntity saved = notificationRepository.save(entity);
-
         log.info("createNotification ok - id: {}", saved.getId());
-
         return notificationMapper.toDto(saved);
     }
-
-    // READ ONE
 
     @Override
     @Transactional(readOnly = true)
@@ -90,10 +83,9 @@ public class NotificationServiceImpl implements NotificationService {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
 
+        log.info("getNotificationById ok - id: {}", id);
         return notificationMapper.toDto(entity);
     }
-
-    // MARK AS READ
 
     @Override
     public NotificationDto markAsRead(Long id) {
@@ -106,55 +98,40 @@ public class NotificationServiceImpl implements NotificationService {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
 
-        if (entity.getStatut() != NotificationEntity.StatutNotification.LUE) {
-            entity.setStatut(NotificationEntity.StatutNotification.LUE);
+        if (entity.getStatut() != StatutNotification.LUE) {
+            entity.setStatut(StatutNotification.LUE);
             entity.setDateLecture(LocalDateTime.now());
         }
 
-        return notificationMapper.toDto(notificationRepository.save(entity));
+        NotificationEntity updated = notificationRepository.save(entity);
+        log.info("markAsRead ok - id: {}", id);
+        return notificationMapper.toDto(updated);
     }
 
-    // DELETE
     @Override
-    public NotificationDto deleteNotification(Long id) {
+    public void deleteNotification(Long id) {
 
         NotificationEntity entity = getNotificationOrThrow(id);
 
         if (!securityUtils.isAdminOrSuperAdmin()) {
-            throw new SecurityException("Accès refusé : seul un ADMIN peut supprimer une notification");
+            throw new AccessDeniedException("Access denied: only an admin can delete a notification");
         }
 
         if (!securityUtils.isSuperAdmin()) {
             checkAdminOwnsAssociation(entity.getAssociation().getId());
         }
 
-        if (entity.getTypeNotification() == NotificationEntity.TypeNotification.RAPPEL_ECHEANCE) {
-            throw new ForbiddenActionException("Cannot delete urgent notification");
+        if (entity.getTypeNotification() == TypeNotification.RAPPEL_ECHEANCE) {
+            throw new ForbiddenActionException("Cannot delete an urgent notification");
         }
 
         notificationRepository.delete(entity);
-
-        return notificationMapper.toDto(entity);
+        log.info("deleteNotification ok - id: {}", id);
     }
 
-    // 🔔 POLLING SIMPLE (FIRST LOAD)
-
-    @Override
-    @Transactional(readOnly = true)
-    public List<NotificationDto> getLatestUnreadNotifications() {
-
-        Long userId = securityUtils.getCurrentUserId();
-
-        List<NotificationEntity> notifications =
-                notificationRepository.findLatestUnreadWithFilters(userId, null);
-
-        return notifications.stream()
-                .map(notificationMapper::toDto)
-                .toList();
-    }
-
-    // 🔔 POLLING INTELLIGENT (NEW DATA ONLY)
-
+    // Returns the latest unread notifications for the current user.
+    // When lastDate is null, returns the latest 10 regardless of date (initial load).
+    // When lastDate is provided, returns only notifications created after that date (incremental polling).
     @Override
     @Transactional(readOnly = true)
     public List<NotificationDto> getLatestUnreadNotifications(LocalDateTime lastDate) {
@@ -164,76 +141,67 @@ public class NotificationServiceImpl implements NotificationService {
         List<NotificationEntity> notifications =
                 notificationRepository.findLatestUnreadWithFilters(userId, lastDate);
 
+        log.info("getLatestUnreadNotifications ok - userId: {}, count: {}", userId, notifications.size());
+
         return notifications.stream()
                 .map(notificationMapper::toDto)
                 .toList();
     }
-
-    // FILTERS
 
     @Override
     @Transactional(readOnly = true)
     public Page<NotificationDto> getNotificationsByFilters(
             Long destinataireId,
             Long associationId,
-            NotificationEntity.StatutNotification statut,
-            NotificationEntity.TypeNotification typeNotification,
+            StatutNotification statut,
+            TypeNotification typeNotification,
             Pageable pageable) {
 
         Long filteredDestinataireId = destinataireId;
-        Long filteredAssociationId = associationId;
+        Long filteredAssociationId  = associationId;
         Set<Long> filteredAssociationIds = null;
 
         if (!securityUtils.isSuperAdmin()) {
-
             if (securityUtils.isUser()) {
+                // Users can only see their own notifications
                 filteredDestinataireId = securityUtils.getCurrentUserId();
+            } else if (filteredAssociationId != null) {
+                checkAdminOwnsAssociation(filteredAssociationId);
             } else {
-                UserEntity currentUser = securityUtils.getCurrentUser();
-
-                if (filteredAssociationId != null) {
-                    checkAdminOwnsAssociation(filteredAssociationId);
-                } else {
-                    filteredAssociationIds = currentUser.getUserAssociationRoles()
-                            .stream()
-                            .map(uar -> uar.getAssociation().getId())
-                            .collect(Collectors.toSet());
-                }
+                // Admins are scoped to all their associations
+                filteredAssociationIds = securityUtils.getCurrentUser().getUserAssociationRoles().stream()
+                        .map(uar -> uar.getAssociation().getId())
+                        .collect(Collectors.toSet());
             }
         }
 
-        return notificationRepository
-                .findAllByFilters(
-                        filteredDestinataireId,
-                        filteredAssociationId,
-                        filteredAssociationIds,
-                        statut,
-                        typeNotification,
-                        pageable
-                )
+        Page<NotificationDto> page = notificationRepository
+                .findAllByFilters(filteredDestinataireId, filteredAssociationId, filteredAssociationIds,
+                        statut, typeNotification, pageable)
                 .map(notificationMapper::toDto);
+
+        log.info("getNotificationsByFilters ok - total: {}", page.getTotalElements());
+        return page;
     }
 
-    // HELPERS
+    // Private helpers
 
     private void checkAdminOwnsAssociation(Long associationId) {
-        UserEntity user = securityUtils.getCurrentUser();
-
-        boolean owns = user.getUserAssociationRoles()
-                .stream()
-                .anyMatch(r -> r.getAssociation().getId().equals(associationId));
-
-        if (!owns) {
-            throw new SecurityException("Accès refusé : vous n'appartenez pas à cette association");
+        if (!belongsToAssociation(associationId)) {
+            throw new AccessDeniedException("Access denied: you do not belong to this association");
         }
     }
 
     private void checkUserOwnsNotification(NotificationEntity notification) {
         Long userId = securityUtils.getCurrentUserId();
-
         if (!notification.getDestinataire().getId().equals(userId)) {
-            throw new SecurityException("Accès refusé : ce n'est pas votre notification");
+            throw new AccessDeniedException("Access denied: this notification does not belong to you");
         }
+    }
+
+    private boolean belongsToAssociation(Long associationId) {
+        return securityUtils.getCurrentUser().getUserAssociationRoles().stream()
+                .anyMatch(r -> r.getAssociation().getId().equals(associationId));
     }
 
     private NotificationEntity getNotificationOrThrow(Long id) {
