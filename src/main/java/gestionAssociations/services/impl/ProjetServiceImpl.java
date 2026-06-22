@@ -32,11 +32,11 @@ import java.util.Set;
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class ProjetServiceImpl implements ProjetService {
 
-    static final String PROJET     = "Projet";
-    static final String DEPENSE    = "DepenseProjet";
-    static final String PARTENAIRE = "PartenaireProjet";
+    static final String PROJET      = "Projet";
+    static final String DEPENSE     = "DepenseProjet";
+    static final String PARTENAIRE  = "PartenaireProjet";
     static final String ASSOCIATION = "Association";
-    static final String MEMBER     = "Member";
+    static final String MEMBER      = "Member";
 
     ProjetRepository           projetRepository;
     DepenseProjetRepository    depenseRepository;
@@ -70,6 +70,13 @@ public class ProjetServiceImpl implements ProjetService {
         if (dto.getChefDeProjetId() != null) {
             MemberEntity chef = memberRepository.findById(dto.getChefDeProjetId())
                     .orElseThrow(() -> new ResourceNotFoundException(MEMBER, dto.getChefDeProjetId()));
+
+            // Prevent assigning a project manager from a different association
+            if (!chef.getAssociation().getId().equals(association.getId())) {
+                throw new IllegalArgumentException(
+                        "The project manager must belong to the same association as the project");
+            }
+
             entity.setChefDeProjet(chef);
         }
 
@@ -94,6 +101,13 @@ public class ProjetServiceImpl implements ProjetService {
         if (dto.getChefDeProjetId() != null) {
             MemberEntity chef = memberRepository.findById(dto.getChefDeProjetId())
                     .orElseThrow(() -> new ResourceNotFoundException(MEMBER, dto.getChefDeProjetId()));
+
+            // Prevent assigning a project manager from a different association
+            if (!chef.getAssociation().getId().equals(existing.getAssociation().getId())) {
+                throw new IllegalArgumentException(
+                        "The project manager must belong to the same association as the project");
+            }
+
             existing.setChefDeProjet(chef);
         } else {
             existing.setChefDeProjet(null);
@@ -211,8 +225,13 @@ public class ProjetServiceImpl implements ProjetService {
     @Transactional(readOnly = true)
     public List<DepenseProjetDto> getDepensesByProjet(Long projetId) {
 
-        projetRepository.findById(projetId)
+        ProjetEntity projet = projetRepository.findById(projetId)
                 .orElseThrow(() -> new ResourceNotFoundException(PROJET, projetId));
+
+        // ADMIN and USER can only view expenses from projects in their own associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(projet.getAssociation().getId());
+        }
 
         return depenseRepository.findByProjetId(projetId)
                 .stream()
@@ -273,8 +292,13 @@ public class ProjetServiceImpl implements ProjetService {
     @Transactional(readOnly = true)
     public List<PartenaireProjetDto> getPartenairesByProjet(Long projetId) {
 
-        projetRepository.findById(projetId)
+        ProjetEntity projet = projetRepository.findById(projetId)
                 .orElseThrow(() -> new ResourceNotFoundException(PROJET, projetId));
+
+        // ADMIN and USER can only view partners from projects in their own associations
+        if (!securityUtils.isSuperAdmin()) {
+            checkAdminOwnsAssociation(projet.getAssociation().getId());
+        }
 
         return partenaireRepository.findByProjetId(projetId)
                 .stream()

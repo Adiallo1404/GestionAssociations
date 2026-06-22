@@ -1,8 +1,10 @@
 package gestionAssociations.controllers;
 
+import gestionAssociations.dto.ChangePasswordRequestDto;
 import gestionAssociations.dto.CreateUserDto;
 import gestionAssociations.dto.UserDto;
 import gestionAssociations.dto.filter.UserFilter;
+import gestionAssociations.security.KeycloakAdminService;
 import gestionAssociations.services.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -11,6 +13,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springdoc.core.converters.models.PageableAsQueryParam;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -18,13 +21,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
+@Slf4j
 @RestController
 @RequestMapping("/v1/users")
 @Tag(name = "User", description = "Endpoints for managing users")
 @RequiredArgsConstructor
 public class UserController {
 
-    private final UserService userService;
+    private final UserService          userService;
+    private final KeycloakAdminService keycloakAdminService;
 
     // Self-service profile endpoints
 
@@ -55,7 +60,7 @@ public class UserController {
 
     // Admin user management endpoints
 
-    @Operation(summary = "Create a user")
+    @Operation(summary = "Create a user (admin only) — creates the Keycloak account then the local record")
     @ApiResponses(value = {
             @ApiResponse(responseCode = "201", description = "User created"),
             @ApiResponse(responseCode = "400", description = "Invalid request body"),
@@ -65,7 +70,27 @@ public class UserController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public UserDto createUser(@Valid @RequestBody CreateUserDto dto) {
-        return userService.createUser(dto);
+
+        String role = dto.getGlobalRole() != null
+                ? dto.getGlobalRole().name()
+                : "USER";
+
+        String keycloakId = keycloakAdminService.createUser(
+                dto.getEmail(),
+                dto.getFirstName(),
+                dto.getLastName(),
+                dto.getPassword(),
+                role
+        );
+
+        dto.setKeycloakId(keycloakId);
+        try {
+            return userService.createUser(dto);
+        } catch (Exception e) {
+            log.error("DB creation failed after Keycloak creation, rolling back Keycloak account {}", keycloakId, e);
+            keycloakAdminService.deleteUser(keycloakId);
+            throw e;
+        }
     }
 
     @Operation(summary = "Update a user")
@@ -84,6 +109,22 @@ public class UserController {
             @PathVariable("id") Long id,
             @Valid @RequestBody UserDto dto) {
         return userService.updateUser(id, dto);
+    }
+
+    @Operation(summary = "Change a user's password (self or super admin only)")
+    @ApiResponses(value = {
+            @ApiResponse(responseCode = "204", description = "Password changed"),
+            @ApiResponse(responseCode = "400", description = "Invalid password"),
+            @ApiResponse(responseCode = "403", description = "Access denied"),
+            @ApiResponse(responseCode = "404", description = "User not found")
+    })
+    @PutMapping(value = "/{id}/password", consumes = MediaType.APPLICATION_JSON_VALUE)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(
+            @Parameter(description = "User ID", required = true)
+            @PathVariable("id") Long id,
+            @Valid @RequestBody ChangePasswordRequestDto dto) {
+        userService.changePassword(id, dto.getNewPassword());
     }
 
     @Operation(summary = "Get a user by ID")

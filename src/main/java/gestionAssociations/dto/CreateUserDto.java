@@ -1,5 +1,6 @@
 package gestionAssociations.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import gestionAssociations.entity.UserEntity;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
@@ -29,7 +30,12 @@ public class CreateUserDto {
 
     @NotBlank(message = "Password is required")
     @Size(min = 8, message = "Password must be at least 8 characters")
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String password;
+
+    // Set by the server after Keycloak account creation — not settable by the client
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private String keycloakId;
 
     private Long associationId;
     private Long roleId;
