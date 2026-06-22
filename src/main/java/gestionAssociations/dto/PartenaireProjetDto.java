@@ -20,7 +20,7 @@ public class PartenaireProjetDto {
     // Read-only: set by the server on creation
     private Long id;
 
-    @NotBlank(message = "Le nom est obligatoire")
+    @NotBlank(message = "Partner name is required")
     private String nom;
 
     private TypePartenaire type;
@@ -33,7 +33,7 @@ public class PartenaireProjetDto {
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private LocalDateTime dateCreation;
 
-    @NotNull(message = "L'identifiant du projet est obligatoire")
+    @NotNull(message = "Project ID is required")
     private Long projetId;
 
     // Read-only: populated by the server from the project entity

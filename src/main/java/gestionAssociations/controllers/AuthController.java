@@ -25,17 +25,17 @@ import java.util.Map;
 @Slf4j
 @RestController
 @RequestMapping("/api/auth")
-@Tag(name = "Auth Controller", description = "Authentification")
+@Tag(name = "Auth Controller", description = "Authentication")
 @RequiredArgsConstructor
 public class AuthController {
 
-    private final AuthenticationManager   authenticationManager;
-    private final JwtService              jwtService;
-    private final UserService             userService;
-    private final UserDetailsService      userDetailsService;
-    private final PasswordResetServiceImpl  passwordResetService; // ✅ nouveau
+    private final AuthenticationManager    authenticationManager;
+    private final JwtService               jwtService;
+    private final UserService              userService;
+    private final UserDetailsService       userDetailsService;
+    private final PasswordResetServiceImpl passwordResetService;
 
-    @Operation(summary = "Inscription - crée un compte et retourne un token JWT")
+    @Operation(summary = "Register - creates an account and returns a JWT token")
     @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     public LoginResponseDto register(@Valid @RequestBody CreateUserDto dto) {
@@ -53,7 +53,7 @@ public class AuthController {
         return new LoginResponseDto(token);
     }
 
-    @Operation(summary = "Login - retourne un token JWT")
+    @Operation(summary = "Login - returns a JWT token")
     @PostMapping(value = "/login", consumes = MediaType.APPLICATION_JSON_VALUE)
     public LoginResponseDto login(@Valid @RequestBody LoginRequestDto dto) {
 
@@ -68,18 +68,20 @@ public class AuthController {
         return new LoginResponseDto(token);
     }
 
-    @Operation(summary = "Refresh token - renouvelle le JWT sans se reconnecter")
+    @Operation(summary = "Refresh token - renews the JWT without re-authenticating")
     @PostMapping(value = "/refresh-token", consumes = MediaType.APPLICATION_JSON_VALUE)
     public LoginResponseDto refreshToken(@Valid @RequestBody RefreshTokenRequestDto dto) {
 
         String token     = dto.getToken();
         String userEmail = jwtService.extractUsername(token);
 
-        if (userEmail == null)
-            throw new RuntimeException("Token invalide");
+        if (userEmail == null) {
+            throw new RuntimeException("Invalid token");
+        }
 
-        if (jwtService.isTokenExpired(token))
-            throw new RuntimeException("Token expiré, veuillez vous reconnecter");
+        if (jwtService.isTokenExpired(token)) {
+            throw new RuntimeException("Token expired — please log in again");
+        }
 
         UserDetails userDetails = userDetailsService.loadUserByUsername(userEmail);
         CustomUserDetails customUserDetails = (CustomUserDetails) userDetails;
@@ -89,32 +91,30 @@ public class AuthController {
         return new LoginResponseDto(newToken);
     }
 
-    // ✅ NOUVEAU — Mot de passe oublié
-    @Operation(summary = "Mot de passe oublié — envoie un email de réinitialisation")
+    @Operation(summary = "Forgot password - sends a password reset email")
     @PostMapping(value = "/forgot-password", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, String>> forgotPassword(
             @Valid @RequestBody ForgotPasswordRequestDto dto) {
         try {
             passwordResetService.sendResetEmail(dto.getEmail());
         } catch (Exception e) {
-            // ⚠️ On log mais on ne révèle pas l'erreur au client
+            // Log the error but never reveal it to the client
             log.warn("forgot-password: {}", e.getMessage());
         }
-        // Toujours retourner OK — ne révèle pas si l'email existe en base
+        // Always return OK — do not reveal whether the email exists
         return ResponseEntity.ok(Map.of(
-                "message", "Si ce compte existe, un email a été envoyé."
+                "message", "If this account exists, a reset email has been sent."
         ));
     }
 
-    // ✅ NOUVEAU — Réinitialiser le mot de passe
-    @Operation(summary = "Réinitialiser le mot de passe avec un token")
+    @Operation(summary = "Reset password - sets a new password using a reset token")
     @PostMapping(value = "/reset-password", consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, String>> resetPassword(
             @Valid @RequestBody ResetPasswordRequestDto dto) {
         try {
             passwordResetService.resetPassword(dto.getToken(), dto.getNewPassword());
             return ResponseEntity.ok(Map.of(
-                    "message", "Mot de passe réinitialisé avec succès"
+                    "message", "Password successfully reset"
             ));
         } catch (Exception e) {
             return ResponseEntity.badRequest()
