@@ -13,7 +13,7 @@ public interface UserMapper {
     UserDto toDto(UserEntity entity);
 
     @Mapping(target = "id",                   ignore = true)
-    @Mapping(target = "password",             ignore = true)
+    @Mapping(target = "keycloakId",           ignore = true)
     @Mapping(target = "dateCreation",         ignore = true)
     @Mapping(target = "lastModified",         ignore = true)
     @Mapping(target = "member",               ignore = true)
@@ -21,9 +21,9 @@ public interface UserMapper {
     UserEntity toEntity(UserDto dto);
 
     // Updates modifiable fields only.
-    // password, globalRole, dates, and relations are preserved.
+    // keycloakId, globalRole, dates, and relations are preserved.
     @Mapping(target = "id",                   ignore = true)
-    @Mapping(target = "password",             ignore = true)
+    @Mapping(target = "keycloakId",           ignore = true)
     @Mapping(target = "globalRole",           ignore = true)
     @Mapping(target = "dateCreation",         ignore = true)
     @Mapping(target = "lastModified",         ignore = true)

@@ -7,7 +7,12 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.InsufficientAuthenticationException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
 
 @Component
 @RequiredArgsConstructor
@@ -15,44 +20,69 @@ public class SecurityUtils {
 
     private final UserRepository userRepository;
 
-    // Retrieves the currently authenticated user from the security context
-    public UserEntity getCurrentUser() {
+    private Jwt getCurrentJwt() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
-        if (authentication == null || !authentication.isAuthenticated()) {
+        if (authentication == null || !authentication.isAuthenticated()
+                || !(authentication instanceof JwtAuthenticationToken jwtAuth)) {
             throw new InsufficientAuthenticationException("No authenticated user found");
         }
-        String email = authentication.getName();
-        return userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User", email));
+        return jwtAuth.getToken();
+    }
+
+    public UserEntity getCurrentUser() {
+        Jwt jwt = getCurrentJwt();
+        String email = jwt.getClaim("email");
+        if (email == null) {
+            email = jwt.getClaim("preferred_username");
+        }
+        String finalEmail = email;
+        return userRepository.findByEmail(finalEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User", finalEmail));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> getCurrentRoles() {
+        Jwt jwt = getCurrentJwt();
+        Map<String, Object> realmAccess = jwt.getClaim("realm_access");
+        if (realmAccess == null || realmAccess.get("roles") == null) {
+            return List.of();
+        }
+        return (List<String>) realmAccess.get("roles");
     }
 
     public boolean isSuperAdmin() {
-        return getCurrentUser().getGlobalRole() == UserEntity.GlobalRole.SUPER_ADMIN;
+        return getCurrentRoles().contains("SUPER_ADMIN");
     }
 
     public boolean isAdminOrSuperAdmin() {
-        UserEntity.GlobalRole role = getCurrentUser().getGlobalRole();
-        return role == UserEntity.GlobalRole.ADMIN || role == UserEntity.GlobalRole.SUPER_ADMIN;
+        List<String> roles = getCurrentRoles();
+        return roles.contains("ADMIN") || roles.contains("SUPER_ADMIN");
     }
 
     public boolean isUser() {
-        return getCurrentUser().getGlobalRole() == UserEntity.GlobalRole.USER;
+        return getCurrentRoles().contains("USER");
+    }
+
+    public boolean isAdmin() {
+        return getCurrentRoles().contains("ADMIN") && !getCurrentRoles().contains("SUPER_ADMIN");
     }
 
     public UserEntity.GlobalRole getCurrentUserRole() {
-        return getCurrentUser().getGlobalRole();
+        if (isSuperAdmin()) return UserEntity.GlobalRole.SUPER_ADMIN;
+        if (isAdmin())      return UserEntity.GlobalRole.ADMIN;
+        if (isUser())       return UserEntity.GlobalRole.USER;
+        return null;
     }
 
     public Long getCurrentUserId() {
         return getCurrentUser().getId();
     }
 
-    // Checks for ADMIN strictly — excludes SUPER_ADMIN
-    public boolean isAdmin() {
-        return getCurrentUser().getGlobalRole() == UserEntity.GlobalRole.ADMIN;
+    public Long getCurrentMemberId() {
+        UserEntity user = getCurrentUser();
+        return user.getMember() != null ? user.getMember().getId() : null;
     }
 
-    // Returns the association ID of the current admin — assumes a single association per admin
     public Long getCurrentUserAssociationId() {
         return getCurrentUser().getUserAssociationRoles().stream()
                 .findFirst()

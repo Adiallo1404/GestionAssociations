@@ -53,7 +53,7 @@ public class BrevoEmailServiceImpl {
                 log.info("Brevo: email sent to {}", destinataire);
                 return true;
             } else {
-                log.error("Brevo: erreur {} - {}", response.statusCode(), response.body());
+                log.error("Brevo: error {} - {}", response.statusCode(), response.body());
                 return false;
             }
         } catch (Exception e) {

@@ -1,30 +1,30 @@
 package gestionAssociations.security;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.SecurityFilterChain;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
-@RequiredArgsConstructor
 public class SecurityConfiguration {
-
-    private final AuthenticationProvider authenticationProvider;
-    private final JwtAuthenticationFilter jwtAuthFilter;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -64,15 +64,18 @@ public class SecurityConfiguration {
                             .requestMatchers(HttpMethod.PUT,    "/v1/associations/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.DELETE, "/v1/associations/**").hasRole("SUPER_ADMIN")
 
-                            // Users
+                            // Users — self-service routes must come before the generic /v1/users/** rules
                             .requestMatchers(HttpMethod.GET,    "/v1/users/me").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT,    "/v1/users/me").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.GET,    "/v1/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.POST,   "/v1/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .requestMatchers(HttpMethod.PUT,    "/v1/users/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.DELETE, "/v1/users/**").hasRole("SUPER_ADMIN")
 
                             // Roles
                             .requestMatchers("/v1/roles/**").hasRole("SUPER_ADMIN")
 
-                            // Contributions — specific rules placed BEFORE the general rule
+                            // Contributions
                             .requestMatchers(HttpMethod.GET, "/v1/cotisations/suivi").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers(HttpMethod.GET, "/v1/cotisations/non-cotisants").hasAnyRole("ADMIN", "SUPER_ADMIN")
                             .requestMatchers("/v1/cotisations/**").hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
@@ -104,10 +107,35 @@ public class SecurityConfiguration {
 
                             .anyRequest().authenticated();
                 })
-                .authenticationProvider(authenticationProvider)
-                .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);
+                // Replaces authenticationProvider and JwtAuthenticationFilter
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                );
 
         return http.build();
+    }
+
+    /**
+     * Converts Keycloak roles (realm_access.roles) into GrantedAuthority
+     * prefixed with "ROLE_" so that .hasRole("ADMIN") continues to work.
+     */
+    @Bean
+    public JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(this::extractRealmRoles);
+        return converter;
+    }
+
+    @SuppressWarnings("unchecked")
+    private Collection<GrantedAuthority> extractRealmRoles(Jwt jwt) {
+        Map<String, Object> realmAccess = jwt.getClaim("realm_access");
+        if (realmAccess == null || realmAccess.get("roles") == null) {
+            return List.of();
+        }
+        List<String> roles = (List<String>) realmAccess.get("roles");
+        return roles.stream()
+                .map(role -> new SimpleGrantedAuthority("ROLE_" + role.toUpperCase()))
+                .collect(Collectors.toList());
     }
 
     @Bean

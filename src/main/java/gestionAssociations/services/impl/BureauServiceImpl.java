@@ -62,6 +62,12 @@ public class BureauServiceImpl implements BureauService {
                 .findById(bureauDto.getMemberId())
                 .orElseThrow(() -> new ResourceNotFoundException(MEMBER, bureauDto.getMemberId()));
 
+        // Prevent assigning a member from a different association to this bureau entry
+        if (!member.getAssociation().getId().equals(association.getId())) {
+            throw new IllegalArgumentException(
+                    "The member must belong to the same association as the bureau entry");
+        }
+
         BureauEntity entity = bureauMapper.toEntity(bureauDto);
         entity.setAssociation(association);
         entity.setMember(member);
@@ -90,6 +96,13 @@ public class BureauServiceImpl implements BureauService {
             MemberEntity member = memberRepository
                     .findById(bureauDto.getMemberId())
                     .orElseThrow(() -> new ResourceNotFoundException(MEMBER, bureauDto.getMemberId()));
+
+            // Prevent assigning a member from a different association to this bureau entry
+            if (!member.getAssociation().getId().equals(existing.getAssociation().getId())) {
+                throw new IllegalArgumentException(
+                        "The member must belong to the same association as the bureau entry");
+            }
+
             existing.setMember(member);
         }
 

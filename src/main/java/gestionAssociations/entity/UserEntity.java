@@ -59,11 +59,10 @@ public class UserEntity {
     @Column(name = "last_login_at")
     private LocalDateTime lastLoginAt;
 
-    @NotBlank
-    @Column(nullable = false)
-    private String password;
+    @NotBlank(message = "Keycloak ID is required")
+    @Column(name = "keycloak_id", nullable = false, unique = true, length = 36)
+    private String keycloakId;
 
-    // Links to the user's roles within associations
     @OneToMany(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default
     private List<UserAssociationRoleEntity> userAssociationRoles = new ArrayList<>();

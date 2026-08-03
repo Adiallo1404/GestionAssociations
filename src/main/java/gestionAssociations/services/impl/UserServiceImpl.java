@@ -8,6 +8,7 @@ import gestionAssociations.entity.UserEntity;
 import gestionAssociations.exception.ResourceNotFoundException;
 import gestionAssociations.mapper.UserMapper;
 import gestionAssociations.repository.UserRepository;
+import gestionAssociations.security.KeycloakAdminService;
 import gestionAssociations.security.SecurityUtils;
 import gestionAssociations.services.UserAssociationRoleService;
 import gestionAssociations.services.UserService;
@@ -19,7 +20,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,7 +35,7 @@ public class UserServiceImpl implements UserService {
     UserAssociationRoleService userAssociationRoleService;
     UserRepository             userRepository;
     UserMapper                 userMapper;
-    PasswordEncoder            passwordEncoder;
+    KeycloakAdminService       keycloakAdminService;
     SecurityUtils              securityUtils;
 
     @Override
@@ -47,18 +47,21 @@ public class UserServiceImpl implements UserService {
             throw new IllegalArgumentException("Email already in use: " + dto.getEmail());
         }
 
+        if (dto.getKeycloakId() == null || dto.getKeycloakId().isBlank()) {
+            throw new IllegalArgumentException("keycloakId is required to create a user");
+        }
+
         UserEntity entity = UserEntity.builder()
                 .email(dto.getEmail())
                 .firstName(dto.getFirstName())
                 .lastName(dto.getLastName())
                 .globalRole(dto.getGlobalRole() != null ? dto.getGlobalRole() : UserEntity.GlobalRole.USER)
-                .password(passwordEncoder.encode(dto.getPassword()))
+                .keycloakId(dto.getKeycloakId())
                 .active(true)
                 .build();
 
         UserEntity saved = userRepository.save(entity);
 
-        // Automatically assign the user to an association after account creation
         if (dto.getAssociationId() != null && dto.getRoleId() != null) {
             UserAssociationRoleDto roleDto = new UserAssociationRoleDto();
             roleDto.setUserId(saved.getId());
@@ -77,10 +80,8 @@ public class UserServiceImpl implements UserService {
         UserEntity existing = userRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(USER, id));
 
-        // Delegate field mapping to the mapper to avoid manual setter chains
         userMapper.updateEntity(dto, existing);
 
-        // Only SUPER_ADMIN can change the global role
         if (dto.getGlobalRole() != null && securityUtils.isSuperAdmin()) {
             existing.setGlobalRole(dto.getGlobalRole());
         }
@@ -97,7 +98,6 @@ public class UserServiceImpl implements UserService {
         UserEntity existing = userRepository.findById(currentUserId)
                 .orElseThrow(() -> new ResourceNotFoundException(USER, currentUserId));
 
-        // Users can only update their own first and last name
         if (dto.getFirstName() != null) existing.setFirstName(dto.getFirstName());
         if (dto.getLastName()  != null) existing.setLastName(dto.getLastName());
 
@@ -137,9 +137,11 @@ public class UserServiceImpl implements UserService {
 
     @Override
     public void deleteUser(Long id) {
-        if (!userRepository.existsById(id)) {
-            throw new ResourceNotFoundException(USER, id);
-        }
+        UserEntity entity = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException(USER, id));
+
+        keycloakAdminService.deleteUser(entity.getKeycloakId());
+
         userRepository.deleteById(id);
         log.info("deleteUser ok - id: {}", id);
     }
@@ -149,7 +151,6 @@ public class UserServiceImpl implements UserService {
     public Page<UserDto> searchUsers(UserFilter filter, Pageable pageable) {
 
         if (securityUtils.isAdmin()) {
-            // Admins can only see users from their own association
             Long adminAssocId = securityUtils.getCurrentUserAssociationId();
             if (adminAssocId == null) {
                 return Page.empty(pageable);
@@ -171,7 +172,6 @@ public class UserServiceImpl implements UserService {
             throw new IllegalArgumentException("Password must be at least 8 characters");
         }
 
-        // Only SUPER_ADMIN or the user themselves can change a password
         Long currentUserId = securityUtils.getCurrentUserId();
         if (!securityUtils.isSuperAdmin() && !currentUserId.equals(userId)) {
             throw new AccessDeniedException("Access denied: you can only change your own password");
@@ -180,8 +180,8 @@ public class UserServiceImpl implements UserService {
         UserEntity user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException(USER, userId));
 
-        user.setPassword(passwordEncoder.encode(newPassword));
-        userRepository.save(user);
+        keycloakAdminService.resetPassword(user.getKeycloakId(), newPassword);
+
         log.info("changePassword ok - id: {}", userId);
     }
 }

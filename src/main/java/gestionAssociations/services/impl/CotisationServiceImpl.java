@@ -28,7 +28,6 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -59,6 +58,12 @@ public class CotisationServiceImpl implements CotisationService {
 
         AssociationEntity association = getAssociationOrThrow(dto.getAssociationId());
         MemberEntity      member      = getMemberOrThrow(dto.getMemberId());
+
+        // Prevent creating a contribution for a member from a different association
+        if (!member.getAssociation().getId().equals(association.getId())) {
+            throw new IllegalArgumentException(
+                    "The member must belong to the same association as the contribution");
+        }
 
         CotisationEntity entity = cotisationMapper.toEntity(dto);
         entity.setAssociation(association);
@@ -99,7 +104,26 @@ public class CotisationServiceImpl implements CotisationService {
         if (dto.getDateEcheance()      != null) existing.setDateEcheance(dto.getDateEcheance());
         if (dto.getMontantPenalite()   != null) existing.setMontantPenalite(dto.getMontantPenalite());
         if (dto.getReferencePaiement() != null) existing.setReferencePaiement(dto.getReferencePaiement());
-        if (dto.getAssociationId()     != null) existing.setAssociation(getAssociationOrThrow(dto.getAssociationId()));
+
+        // Reassigning the association is a sensitive operation — restricted and validated
+        if (dto.getAssociationId() != null
+                && !dto.getAssociationId().equals(existing.getAssociation().getId())) {
+
+            if (!securityUtils.isSuperAdmin()) {
+                throw new AccessDeniedException(
+                        "Only SUPER_ADMIN can reassign a contribution to a different association");
+            }
+
+            AssociationEntity newAssociation = getAssociationOrThrow(dto.getAssociationId());
+
+            // The member must belong to the target association
+            if (!existing.getMember().getAssociation().getId().equals(newAssociation.getId())) {
+                throw new IllegalArgumentException(
+                        "The member must belong to the target association");
+            }
+
+            existing.setAssociation(newAssociation);
+        }
 
         log.info("updateCotisation ok - id: {}", id);
         return cotisationMapper.toDto(existing);
@@ -142,8 +166,12 @@ public class CotisationServiceImpl implements CotisationService {
 
         if (!securityUtils.isSuperAdmin()) {
             if (securityUtils.isUser()) {
-                // Regular users can only see their own contributions
-                filter.setMemberId(securityUtils.getCurrentUser().getId());
+                // Regular users can only see contributions linked to their own member profile
+                Long currentMemberId = securityUtils.getCurrentMemberId();
+                if (currentMemberId == null) {
+                    return Page.empty(pageable);
+                }
+                filter.setMemberId(currentMemberId);
             } else {
                 // Admins can only see contributions from their own associations
                 Set<Long> associationIds = associationRepository
@@ -210,7 +238,6 @@ public class CotisationServiceImpl implements CotisationService {
         return result;
     }
 
-    // Builds the full contribution status DTO for a member, including overdue detection
     private MembreCotisationStatusDto buildMembreStatus(MemberEntity m, CotisationEntity c) {
         return MembreCotisationStatusDto.builder()
                 .memberId(m.getId())
@@ -233,7 +260,6 @@ public class CotisationServiceImpl implements CotisationService {
                 .build();
     }
 
-    // A contribution is overdue if absent, explicitly marked late, or past due date and not paid
     private boolean isEnRetard(CotisationEntity c) {
         return c == null
                 || c.getStatut() == StatutCotisation.EN_RETARD
@@ -269,10 +295,12 @@ public class CotisationServiceImpl implements CotisationService {
         }
     }
 
+    // Verifies that the contribution belongs to the member profile linked to the current user
     private void checkUserOwnsCotisation(CotisationEntity cotisation) {
-        Long currentUserId = securityUtils.getCurrentUserId();
-        if (cotisation.getMember() == null
-                || !cotisation.getMember().getId().equals(currentUserId)) {
+        Long currentMemberId = securityUtils.getCurrentMemberId();
+        if (currentMemberId == null
+                || cotisation.getMember() == null
+                || !cotisation.getMember().getId().equals(currentMemberId)) {
             throw new AccessDeniedException("Access denied: this contribution does not belong to you");
         }
     }
