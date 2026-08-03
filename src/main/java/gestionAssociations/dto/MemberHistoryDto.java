@@ -20,7 +20,7 @@ public class MemberHistoryDto {
 
     private StatutMembre ancienStatut;
 
-    @NotNull(message = "Le nouveau statut est obligatoire")
+    @NotNull(message = "New status is required")
     private StatutMembre nouveauStatut;
 
     private String motif;
@@ -28,10 +28,10 @@ public class MemberHistoryDto {
     // Read-only: automatically set by the server on creation
     private LocalDateTime dateChangement;
 
-    @NotNull(message = "L'identifiant du membre est obligatoire")
+    @NotNull(message = "Member ID is required")
     private Long memberId;
 
-    @NotNull(message = "L'identifiant de l'association est obligatoire")
+    @NotNull(message = "Association ID is required")
     private Long associationId;
 
     // Read-only: set from the security context; null if the change was automatic

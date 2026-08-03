@@ -50,10 +50,10 @@ public class BrevoEmailServiceImpl {
                     .send(request, HttpResponse.BodyHandlers.ofString());
 
             if (response.statusCode() == 201) {
-                log.info("Brevo: email envoyé à {} ✅", destinataire);
+                log.info("Brevo: email sent to {}", destinataire);
                 return true;
             } else {
-                log.error("Brevo: erreur {} - {}", response.statusCode(), response.body());
+                log.error("Brevo: error {} - {}", response.statusCode(), response.body());
                 return false;
             }
         } catch (Exception e) {

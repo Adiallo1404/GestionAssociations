@@ -20,25 +20,25 @@ public class MemberDto {
     // Read-only: set by the server on creation
     private Long id;
 
-    @NotBlank(message = "Le prénom est obligatoire")
+    @NotBlank(message = "First name is required")
     private String firstName;
 
-    @NotBlank(message = "Le nom est obligatoire")
+    @NotBlank(message = "Last name is required")
     private String lastName;
 
-    @Email(message = "Format email invalide")
-    @NotBlank(message = "L'email est obligatoire")
+    @Email(message = "Invalid email format")
+    @NotBlank(message = "Email is required")
     private String email;
 
-    @NotBlank(message = "Le téléphone est obligatoire")
-    @Size(max = 20, message = "Le téléphone ne doit pas dépasser 20 caractères")
+    @NotBlank(message = "Phone number is required")
+    @Size(max = 20, message = "Phone number must not exceed 20 characters")
     private String phone;
 
-    @NotBlank(message = "L'adresse est obligatoire")
-    @Size(max = 255, message = "L'adresse ne doit pas dépasser 255 caractères")
+    @NotBlank(message = "Address is required")
+    @Size(max = 255, message = "Address must not exceed 255 characters")
     private String address;
 
-    @Size(max = 255, message = "L'adresse postale ne doit pas dépasser 255 caractères")
+    @Size(max = 255, message = "Postal address must not exceed 255 characters")
     private String postalAddress;
 
     private LocalDateTime membershipDate;
@@ -46,7 +46,7 @@ public class MemberDto {
     private Boolean active;
 
     // Required on creation; ignored on update (association cannot be changed)
-    @NotNull(message = "L'identifiant de l'association est obligatoire")
+    @NotNull(message = "Association ID is required")
     private Long associationId;
 
     // Read-only: populated by the server from the association entity

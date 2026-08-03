@@ -1,21 +1,15 @@
 package gestionAssociations.configurations;
 
-
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.core.JsonParser;
-import com.fasterxml.jackson.databind.*;
-import com.fasterxml.jackson.databind.module.SimpleModule;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
-import com.fasterxml.jackson.datatype.jsr310.deser.LocalDateTimeDeserializer;
 import lombok.AccessLevel;
 import lombok.experimental.FieldDefaults;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 
-import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 @Configuration
@@ -29,13 +23,13 @@ public class ObjectMapperConfiguration {
     public ObjectMapper objectMapper() {
         ObjectMapper objectMapper = new ObjectMapper();
 
-        // Nécessaire pour sérialiser/désérialiser LocalDate et LocalDateTime
+        // Required to serialize/deserialize LocalDate and LocalDateTime
         objectMapper.registerModule(new JavaTimeModule());
 
-        // Évite les erreurs si le JSON contient des champs inconnus
+        // Ignore unknown fields in incoming JSON instead of throwing an error
         objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
 
-        // Sérialise les dates en format lisible (ex: "2025-01-15T10:30:00") au lieu de timestamp
+        // Serialize dates as readable strings (e.g. "2025-01-15T10:30:00") instead of timestamps
         objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
 
         return objectMapper;
