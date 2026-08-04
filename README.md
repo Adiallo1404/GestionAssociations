@@ -259,7 +259,6 @@ docker-compose up -d
 - [ ] Monitoring & Observability
 - [ ] Audit Logs
 - [ ] Multi-Tenant Architecture
-
 ---
 
 ## 👨‍💻 Author
@@ -267,6 +266,6 @@ docker-compose up -d
 **Alassane Diallo**
 
 Java / Spring Boot Backend Developer
-Focused on secure, scalable and maintainable enterprise applications.
+Focused on secure, scalable and maintainable enterprise application.
 
 📧 [alassanediallozig@gmail.com](mailto:alassanediallozig@gmail.com)
