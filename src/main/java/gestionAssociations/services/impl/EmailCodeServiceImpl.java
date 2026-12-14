@@ -58,12 +58,12 @@ public class EmailCodeServiceImpl implements EmailCodeService {
         EmailCodeEntity saved = emailCodeRepository.save(entity);
 
         // Send the code by email via Brevo
-        String subject = "GestAssoc — Your verification code";
+        String subject = "Fedde — Your verification code";
         String content = "Hello,\n\n"
                 + "Your verification code is: " + code + "\n\n"
                 + "This code is valid for 15 minutes.\n\n"
                 + "If you did not make this request, please ignore this email.\n\n"
-                + "— The GestAssoc Team";
+                + "— The Fedde Team";
 
         boolean ok = brevoEmailService.envoyerEmail(email, subject, content);
         if (ok) {

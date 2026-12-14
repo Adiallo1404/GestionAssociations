@@ -1,33 +1,38 @@
-name: CI - GestionAssociations
+name: CI - POTTAL_AI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main, v3]
   pull_request:
-    branches: [ main ]
+    branches: [main, v3]
+
+permissions:
+  contents: read
 
 jobs:
   build:
+    name: Backend Build and Verification
     runs-on: ubuntu-latest
 
     steps:
-      - name: Récupérer le code
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Installer Java 17
+      - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
           java-version: '17'
-          distribution: 'temurin'
+          distribution: temurin
+          cache: maven
 
-      - name: Créer application.properties
-        run: |
-          mkdir -p src/main/resources
-          echo "spring.datasource.url=${{ secrets.DB_URL }}" > src/main/resources/application.properties
-          echo "spring.datasource.username=${{ secrets.DB_USERNAME }}" >> src/main/resources/application.properties
-          echo "spring.datasource.password=${{ secrets.DB_PASSWORD }}" >> src/main/resources/application.properties
-          echo "spring.jpa.hibernate.ddl-auto=none" >> src/main/resources/application.properties
-          echo "spring.mail.host=smtp.gmail.com" >> src/main/resources/application.properties
+      - name: Build and run tests
+        run: mvn --batch-mode clean verify
 
-      - name: Build avec Maven
-        run: mvn clean package -DskipTests
+      - name: Upload test and coverage reports
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pottal-ai-test-reports
+          path: |
+            target/surefire-reports/
+            target/site/jacoco/

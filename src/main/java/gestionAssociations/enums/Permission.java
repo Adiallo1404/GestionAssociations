@@ -2,16 +2,53 @@ package gestionAssociations.enums;
 
 public enum Permission {
 
-    // ================= USER MANAGEMENT =================
+    // User management
     USER_CREATE,
     USER_READ,
     USER_UPDATE,
     USER_DELETE,
 
-    // ================= ASSOCIATION MANAGEMENT =================
+    // Association management
     ASSOCIATION_CREATE,
     ASSOCIATION_READ,
     ASSOCIATION_UPDATE,
     ASSOCIATION_DELETE,
 
+    // Member management
+    MEMBER_READ,
+    MEMBER_CREATE,
+    MEMBER_UPDATE,
+    MEMBER_DELETE,
+
+    // Personal data
+    PERSONAL_PROFILE_READ,
+    PERSONAL_STATISTICS_READ,
+    PERSONAL_CONTRIBUTION_READ,
+
+    // Contribution management
+    CONTRIBUTION_READ,
+    CONTRIBUTION_CREATE,
+    CONTRIBUTION_UPDATE,
+    CONTRIBUTION_DELETE,
+    UNPAID_MEMBER_READ,
+
+    // Project management
+    PROJECT_READ,
+    PROJECT_CREATE,
+    PROJECT_UPDATE,
+    PROJECT_DELETE,
+    PROJECT_EXPENSE_READ,
+
+    // Association analytics
+    ASSOCIATION_STATISTICS_READ,
+    ASSOCIATION_ANALYSIS,
+    ASSOCIATION_FINANCIAL_READ,
+
+    // Communication
+    GENERAL_REMINDER_SEND,
+    PAYMENT_REMINDER_SEND,
+
+    // AI agent
+    AI_CHAT,
+    AI_ADMINISTRATIVE_ACTION_APPROVE
 }

@@ -1,5 +1,7 @@
+name: pottal-ai
+
 networks:
-  gestion_network:
+  pottal_ai_network:
     driver: bridge
 
 volumes:
@@ -7,46 +9,74 @@ volumes:
 
 services:
 
-  # postgres
   postgres:
     image: postgres:16-alpine
-    container_name: gestion-associations-db
-    restart: always
-    expose:
-      - 5432
+    container_name: pottal-ai-db
+    restart: unless-stopped
+
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
+
     environment:
-      POSTGRES_DB: gestion_associations
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: Misside1404@@
+      POSTGRES_DB: pottal_ai
+      POSTGRES_USER: ${DB_USERNAME:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+
     volumes:
       - postgres_data:/var/lib/postgresql/data
+
     networks:
-      - gestion_network
+      - pottal_ai_network
+
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
       interval: 10s
       timeout: 5s
       retries: 5
 
-  # Application Spring Boot
   app:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: gestion-associations-app
-    restart: always
+
+    image: pottal-ai-api:3.0.0
+    container_name: pottal-ai-api
+    restart: unless-stopped
+
     ports:
       - "8082:8082"
+
     environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/gestion_associations
-      SPRING_DATASOURCE_USERNAME: postgres
-      SPRING_DATASOURCE_PASSWORD: Misside1404@@
+      SPRING_APPLICATION_NAME: pottal-ai-api
+
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/pottal_ai
+      SPRING_DATASOURCE_USERNAME: ${DB_USERNAME:-postgres}
+      SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+
       SPRING_JPA_HIBERNATE_DDL_AUTO: update
+      SPRING_JPA_OPEN_IN_VIEW: "false"
+
       SERVER_PORT: 8082
+
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI: ${KEYCLOAK_ISSUER_URI:?KEYCLOAK_ISSUER_URI is required}
+      KEYCLOAK_AUTH_SERVER_URL: ${KEYCLOAK_AUTH_SERVER_URL:?KEYCLOAK_AUTH_SERVER_URL is required}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-gestassoc}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:-gestassoc-api}
+      KEYCLOAK_CLIENT_SECRET: ${KEYCLOAK_CLIENT_SECRET:?KEYCLOAK_CLIENT_SECRET is required}
+
+      GROQ_API_KEY: ${GROQ_API_KEY:?GROQ_API_KEY is required}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-120b}
+
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+
+      AI_ACTIONS_ENABLED: "false"
+
     depends_on:
       postgres:
         condition: service_healthy
+
     networks:
-      - gestion_network
+      - pottal_ai_network

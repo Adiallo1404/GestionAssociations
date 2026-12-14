@@ -14,75 +14,113 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 
 @Repository
-public interface EmailEnvoyeRepository extends JpaRepository<EmailEnvoyeEntity, Long>,
+public interface EmailEnvoyeRepository
+        extends JpaRepository<EmailEnvoyeEntity, Long>,
         QuerydslPredicateExecutor<EmailEnvoyeEntity> {
 
-    /**
-     * Returns all sent emails for a given recipient.
-     *
-     * @param destinataire the recipient email address
-     * @return list of sent emails
-     */
-    List<EmailEnvoyeEntity> findByDestinataire(String destinataire);
+    List<EmailEnvoyeEntity> findByDestinataire(
+            String destinataire
+    );
 
-    /**
-     * Returns all sent emails for a given association.
-     *
-     * @param associationId the ID of the association
-     * @return list of sent emails
-     */
-    List<EmailEnvoyeEntity> findByAssociationId(Long associationId);
+    List<EmailEnvoyeEntity> findByAssociationId(
+            Long associationId
+    );
 
-    /**
-     * Returns all sent emails for a given association and recipient.
-     *
-     * @param associationId the ID of the association
-     * @param destinataire  the recipient email address
-     * @return list of sent emails
-     */
-    List<EmailEnvoyeEntity> findByAssociationIdAndDestinataire(Long associationId, String destinataire);
+    List<EmailEnvoyeEntity> findByAssociationIdAndDestinataire(
+            Long associationId,
+            String destinataire
+    );
 
-    /**
-     * Returns a paginated list of sent emails matching the given filter criteria.
-     * All filter fields are optional — only non-null/non-blank values are applied.
-     *
-     * @param filter   the filter criteria (must not be null)
-     * @param pageable pagination and sorting information
-     * @return a page of matching sent emails
-     */
-    default Page<EmailEnvoyeEntity> findAllByFilters(@NonNull EmailEnvoyeFilter filter,
-                                                     @NonNull Pageable pageable) {
+    default Page<EmailEnvoyeEntity> findAllByFilters(
+            @NonNull EmailEnvoyeFilter filter,
+            @NonNull Pageable pageable) {
 
-        QEmailEnvoyeEntity email = QEmailEnvoyeEntity.emailEnvoyeEntity;
+        QEmailEnvoyeEntity email =
+                QEmailEnvoyeEntity.emailEnvoyeEntity;
+
         BooleanBuilder builder = new BooleanBuilder();
 
-        // Filter by sender name (case-insensitive partial match)
-        if (filter.getNomExpediteur() != null && !filter.getNomExpediteur().isBlank())
-            builder.and(email.nomExpediteur.containsIgnoreCase(filter.getNomExpediteur()));
+        if (filter.getNomExpediteur() != null
+                && !filter.getNomExpediteur().isBlank()) {
 
-        // Filter by recipient (case-insensitive partial match)
-        if (filter.getDestinataire() != null && !filter.getDestinataire().isBlank())
-            builder.and(email.destinataire.containsIgnoreCase(filter.getDestinataire()));
+            builder.and(
+                    email.nomExpediteur.containsIgnoreCase(
+                            filter.getNomExpediteur()
+                    )
+            );
+        }
 
-        // Filter by subject (case-insensitive partial match)
-        if (filter.getSujet() != null && !filter.getSujet().isBlank())
-            builder.and(email.sujet.containsIgnoreCase(filter.getSujet()));
+        if (filter.getDestinataire() != null
+                && !filter.getDestinataire().isBlank()) {
 
-        // Filter by send date range
-        if (filter.getDateEnvoiFrom() != null)
-            builder.and(email.dateEnvoi.goe(filter.getDateEnvoiFrom()));
+            builder.and(
+                    email.destinataire.containsIgnoreCase(
+                            filter.getDestinataire()
+                    )
+            );
+        }
 
-        if (filter.getDateEnvoiTo() != null)
-            builder.and(email.dateEnvoi.loe(filter.getDateEnvoiTo()));
+        if (filter.getSujet() != null
+                && !filter.getSujet().isBlank()) {
 
-        // Filter by association
-        if (filter.getAssociationId() != null)
-            builder.and(email.association.id.eq(filter.getAssociationId()));
+            builder.and(
+                    email.sujet.containsIgnoreCase(
+                            filter.getSujet()
+                    )
+            );
+        }
 
-        // Filter by send status (case-insensitive exact match)
-        if (filter.getStatutEnvoi() != null && !filter.getStatutEnvoi().isBlank())
-            builder.and(email.statutEnvoi.equalsIgnoreCase(filter.getStatutEnvoi()));
+        if (filter.getDateEnvoiFrom() != null) {
 
-        return this.findAll(builder, pageable);
+            builder.and(
+                    email.dateEnvoi.goe(
+                            filter.getDateEnvoiFrom()
+                    )
+            );
+        }
+
+        if (filter.getDateEnvoiTo() != null) {
+
+            builder.and(
+                    email.dateEnvoi.loe(
+                            filter.getDateEnvoiTo()
+                    )
+            );
+        }
+
+        if (filter.getAssociationId() != null) {
+
+            builder.and(
+                    email.association.id.eq(
+                            filter.getAssociationId()
+                    )
+            );
+        }
+
+        // Restrict results to authorized associations.
+        if (filter.getAssociationIds() != null) {
+
+            if (filter.getAssociationIds().isEmpty()) {
+                return Page.empty(pageable);
+            }
+
+            builder.and(
+                    email.association.id.in(
+                            filter.getAssociationIds()
+                    )
+            );
+        }
+
+        if (filter.getStatutEnvoi() != null
+                && !filter.getStatutEnvoi().isBlank()) {
+
+            builder.and(
+                    email.statutEnvoi.equalsIgnoreCase(
+                            filter.getStatutEnvoi()
+                    )
+            );
+        }
+
+        return findAll(builder, pageable);
     }
 }

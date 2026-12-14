@@ -21,10 +21,11 @@ public class SwaggerConfig {
     public OpenAPI openAPI() {
         return new OpenAPI()
                 .info(new Info()
-                        .title("GestAssoc API")
-                        .description("API de gestion des associations")
-                        .version("1.0.0"))
-                .addSecurityItem(new SecurityRequirement().addList("bearerAuth"));
+                        .title("POTTAL_AI API")
+                        .description("REST API for AI-powered association management")
+                        .version("3.0.0"))
+                .addSecurityItem(
+                        new SecurityRequirement().addList("bearerAuth")
+                );
     }
-
 }
