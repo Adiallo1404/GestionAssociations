@@ -1,868 +1,683 @@
-# POTTAL_AI — Backend
 
-> L'intelligence au service du collectif.
+<div align="center">
 
-POTTAL_AI is an AI-powered association management platform designed to help associations and non-profit organizations manage their operations, finances, members, projects and communications through a secure and intelligent digital environment.
+# 🌍 POTTAL AI
 
-Built with Java, Spring Boot, PostgreSQL, Keycloak and Spring AI, the platform combines traditional association management capabilities with an intelligent AI agent capable of analyzing business data, providing contextual assistance and preparing authorized administrative actions.
+### Intelligence at the service of communities
 
-## Project Status
+**AI-Powered Association Management Platform — Backend**
 
-| Version | Description | Status |
-|---------|-------------|--------|
-| V1 | Core association management and JWT authentication | Completed |
-| V2 | Keycloak integration and centralized identity management | Production |
-| V3 | AI agent integration and POTTAL_AI branding | In development |
+[![Live Demo](https://img.shields.io/badge/Live_Demo-POTTAL_AI-6366F1?style=for-the-badge&logo=vercel)](https://pottalai.vercel.app)
+[![Backend](https://img.shields.io/badge/Backend-Render-46E3B7?style=for-the-badge&logo=render)](https://gestionassociations.onrender.com)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Alassane_Diallo-0077B5?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/alassane-diallo-dev)
 
-## Live Demo
+![Java](https://img.shields.io/badge/Java-17-ED8B00?style=flat-square&logo=openjdk)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.5-6DB33F?style=flat-square&logo=springboot&logoColor=white)
+![Spring AI](https://img.shields.io/badge/Spring_AI-1.0-6DB33F?style=flat-square&logo=spring)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Keycloak](https://img.shields.io/badge/Keycloak-Identity_Management-4D4D4D?style=flat-square&logo=keycloak)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Version](https://img.shields.io/badge/Version-3.0-8B5CF6?style=flat-square)
+![Status](https://img.shields.io/badge/Status-Deployed-success?style=flat-square)
 
-The following URLs currently serve the existing V2 production environment.
+---
 
-### Frontend Application
+**Manage. Connect. Analyze. Empower.**
 
-https://gestion-associations-front.vercel.app
+[Live Application](https://pottalai.vercel.app) •
+[Frontend Repository](https://github.com/Adiallo1404/gestion-associations-front) •
+[API Documentation](https://gestionassociations.onrender.com/swagger-ui/index.html)
 
-### Backend API
+</div>
 
-https://gestionassociations.onrender.com
+---
 
-### API Documentation
+## 📖 About the Project
 
-https://gestionassociations.onrender.com/swagger-ui/index.html
+**POTTAL AI** is a full-stack, AI-powered platform designed to modernize the management of associations, communities and non-profit organizations.
 
-The POTTAL_AI V3 environment is currently under development and validation.
+The platform centralizes membership management, financial operations, organizational governance, project monitoring, documents and communication within a secure digital ecosystem.
 
-## Overview
+Version 3 introduces an intelligent AI agent, multi-currency financial management, hierarchical association structures and a redesigned user experience.
 
-POTTAL_AI centralizes association management within a secure and maintainable platform.
+The backend is built with Java, Spring Boot, Spring AI and PostgreSQL, with centralized identity management through Keycloak.
 
-The application provides business management features, financial reporting, role-based access control and intelligent assistance through an integrated AI agent.
+---
 
-### Core Domains
+## 🌐 Live Deployment
 
-- Association Management
-- Member Management
-- Contributions and Payments
-- Executive Committee and Governance
-- Project Management
-- Project Expenses
-- Project Partners
-- Events and Activities
-- Document Management
-- Email Communication
-- Notifications
-- Dashboard and Reporting
-- User, Role and Permission Management
-- Artificial Intelligence
+| Component | Technology | Access |
+|---|---|---|
+| Web Application | React / TypeScript / Vercel | [Open POTTAL AI](https://pottalai.vercel.app) |
+| Backend API | Spring Boot / Render | [Backend API](https://gestionassociations.onrender.com) |
+| Identity Provider | Keycloak | [Identity Server](https://gestassoc-keycloak-v2.onrender.com) |
+| Database | PostgreSQL / Neon | Managed cloud database |
+| AI Inference | Groq | Server-side integration |
+| API Documentation | Swagger / OpenAPI | [Swagger UI](https://gestionassociations.onrender.com/swagger-ui/index.html) |
 
-## Technology Stack
+> The application is deployed using cloud services. Free-tier infrastructure may introduce cold-start delays. Authentication is required to access protected features.
 
-| Layer | Technology |
-|-------|------------|
-| Language | Java 17 |
-| Backend Framework | Spring Boot 3.5.10 |
-| Frontend | React |
-| Database | PostgreSQL |
-| Database Hosting | Neon |
-| Persistence | Spring Data JPA / Hibernate |
-| Security | Spring Security |
-| Identity Provider | Keycloak |
-| Authentication | OAuth2 / OpenID Connect / JWT |
-| AI Framework | Spring AI 1.0.3 |
-| AI Providers | Groq, OpenAI, Anthropic |
-| Query Layer | QueryDSL 5.1.0 |
-| DTO Mapping | MapStruct |
-| Code Generation | Lombok |
-| API Documentation | Swagger / OpenAPI 3 |
-| Email Provider | Brevo |
-| Build Tool | Maven |
-| Testing | JUnit 5 / Mockito |
-| Code Coverage | JaCoCo |
-| Containerization | Docker |
-| CI/CD | GitHub Actions |
-| Backend Hosting | Render |
-| Frontend Hosting | Vercel |
+---
 
-## Architecture
+## ✨ What's New in Version 3
 
-POTTAL_AI follows a modular layered architecture designed to separate business logic, security, persistence and artificial intelligence capabilities.
+| Feature | Description |
+|---|---|
+| 🤖 Intelligent AI Agent | Context-aware assistant integrated with business services |
+| ⚡ SSE Streaming | Progressive AI responses using Server-Sent Events |
+| 🧠 Conversation Memory | Persistent conversations and contextual message history |
+| 🔀 AI Provider Routing | Extensible routing architecture for multiple AI providers |
+| 🛡️ AI Authorization | Association-scoped access and permission-aware tools |
+| 💱 Multi-Currency Finance | Original, converted and net payment amounts |
+| 🌐 Association Hierarchy | Parent-child organizational structures |
+| 📊 Consolidated Reporting | Financial analysis across authorized association hierarchies |
+| 📋 Human-in-the-Loop | Confirmation workflow for sensitive AI actions |
+| 🎨 Modern User Experience | Redesigned React dashboard and AI interface |
+
+---
+
+## 🤖 POTTAL AI — Intelligent Agent
+
+POTTAL AI is designed as a business-oriented AI agent rather than a standalone conversational chatbot.
+
+It connects language models to authorized application services, enabling users to interact with association data through natural language.
+
+### Agent Capabilities
+
+- Natural language interaction
+- Association information retrieval
+- Personal statistics and contribution analysis
+- Association financial analysis
+- Project financial summaries
+- Financial risk identification
+- Consolidated financial reporting
+- Persistent conversation history
+- Permission-aware tool execution
+- AI tool execution tracking
+- Reminder preparation and confirmation workflows
+
+### Example Questions
 
 ```text
-                    React Frontend
-                          |
-                       REST API
-                          |
-              Spring Security / Keycloak
-                          |
-                  Controller Layer
-                          |
-                    Service Layer
-                     /          \
-            Business Services   AI Module
-                     |              |
-              Repository Layer   AI Providers
-                     |              |
-                 PostgreSQL     Groq / OpenAI
-                                  Anthropic
+Introduce my association and summarize its activities.
+
+Analyze my contributions and payment history.
+
+Provide a financial overview of my association.
+
+Identify projects with potential budget risks.
+
+Summarize my personal statistics.
+
+Prepare a reminder for association members.
 ```
 
-### Architectural Principles
+Available capabilities depend on the authenticated user's role, association membership and effective permissions.
 
+### AI Provider Architecture
+
+| Provider | Integration | Deployment Status |
+|---|---|---|
+| Groq | OpenAI-compatible API | Active |
+| OpenAI | Spring AI | Configurable |
+| Anthropic | Spring AI | Configurable |
+
+The provider routing architecture supports configurable retry and fallback strategies.
+
+Groq is the currently active production provider.
+
+### AI Execution Workflow
+
+```mermaid
+flowchart TD
+    A[Authenticated User] --> B[AI Chat Controller]
+    B --> C[AI Chat Service]
+    C --> D[Agent Orchestrator]
+
+    D --> E[Conversation Memory]
+    D --> F[Prompt Builder]
+    D --> G[AI Model Router]
+
+    G --> H[Groq]
+    G -. Configurable .-> I[OpenAI]
+    G -. Configurable .-> J[Anthropic]
+
+    D --> K[AI Tool Registry]
+    K --> L[Permission Validation]
+    L --> M[Authorized Business Tools]
+    M --> N[Business Services]
+    N --> O[(PostgreSQL)]
+
+    M --> P{Sensitive Action?}
+    P -->|Yes| Q[Confirmation Required]
+    P -->|No| R[Tool Result]
+
+    Q --> D
+    R --> D
+
+    D --> S[Response Generation]
+    S --> T[SSE Response]
+    T --> A
+
+    classDef primary fill:#4338ca,color:#fff,stroke:#6366f1
+    classDef ai fill:#0891b2,color:#fff,stroke:#06b6d4
+    classDef security fill:#047857,color:#fff,stroke:#10b981
+    classDef data fill:#334155,color:#fff,stroke:#64748b
+
+    class B,C,D primary
+    class G,H,I,J,S,T ai
+    class L,P,Q security
+    class E,O data
+```
+
+### Responsible AI Design
+
+- Authentication and authorization remain enforced by the backend.
+- AI tools operate within authorized association boundaries.
+- Sensitive actions require an explicit confirmation workflow.
+- AI conversations and tool executions are persisted.
+- Provider credentials remain server-side.
+- Action execution can be disabled through configuration.
+
+AI action execution is currently disabled in production. Read-only conversational and analytical capabilities remain available according to permissions.
+
+---
+
+## 💱 Multi-Currency Financial Management
+
+POTTAL AI supports financial operations across associations operating in different monetary environments.
+
+### Financial Capabilities
+
+- Contribution management
+- Payment recording and tracking
+- Association reference currency
+- Exchange rate management
+- Currency conversion
+- Transfer fee tracking
+- Net payment calculation
+- Payment reference management
+- Association-level financial summaries
+- Consolidated financial reporting
+- Financial risk analysis
+- PDF and Excel reporting through the web application
+
+### Payment Model
+
+```mermaid
+flowchart LR
+    A[Original Payment] --> B[Exchange Rate]
+    B --> C[Converted Amount]
+    C --> D[Transfer Fees]
+    D --> E[Net Amount Received]
+    E --> F[Contribution Allocation]
+    F --> G[Financial Reporting]
+```
+
+The financial model distinguishes recorded payment transactions from contribution statuses to improve reporting accuracy.
+
+---
+
+## 🏢 Core Business Modules
+
+| Module | Responsibilities |
+|---|---|
+| Association Management | Organizational information and hierarchy |
+| Membership | Member profiles, assignments and history |
+| Contributions | Contribution configuration and status tracking |
+| Payments | Financial transactions and currency conversion |
+| Governance | Bureau management and role assignment |
+| Projects | Project management and budget monitoring |
+| Documents | Document storage and access management |
+| Communication | Email and member communication |
+| Notifications | User notifications and activity updates |
+| Administration | Users, roles and permissions |
+| Artificial Intelligence | Conversational assistance and business tools |
+| Reporting | Financial summaries and dashboard statistics |
+
+---
+
+## 🏗️ System Architecture
+
+POTTAL AI follows a modular, layered backend architecture with separation between presentation, business logic, persistence, security and AI orchestration.
+
+```mermaid
+flowchart TB
+    U[Users] --> F[React / TypeScript Frontend]
+
+    F <-->|OpenID Connect| KC[Keycloak]
+    F -->|HTTPS / JWT / REST / SSE| API[Spring Boot API]
+
+    API --> SEC[Spring Security]
+    SEC --> CTRL[REST Controllers]
+
+    CTRL --> SVC[Business Services]
+    CTRL --> AI[AI Agent Module]
+
+    AI --> ROUTER[AI Provider Router]
+    ROUTER --> GROQ[Groq LLM API]
+
+    AI --> TOOLS[Authorized AI Tools]
+    TOOLS --> SVC
+
+    SVC --> REPO[JPA / QueryDSL Repositories]
+    REPO --> DB[(PostgreSQL / Neon)]
+
+    SVC --> MAIL[Brevo Email API]
+    SVC --> KADMIN[Keycloak Admin API]
+    KADMIN --> KC
+
+    classDef frontend fill:#4338ca,color:#fff,stroke:#6366f1
+    classDef backend fill:#166534,color:#fff,stroke:#22c55e
+    classDef ai fill:#0e7490,color:#fff,stroke:#06b6d4
+    classDef external fill:#334155,color:#fff,stroke:#64748b
+
+    class F frontend
+    class API,SEC,CTRL,SVC,REPO backend
+    class AI,ROUTER,TOOLS,GROQ ai
+    class DB,KC,MAIL,KADMIN external
+```
+
+### Backend Design Principles
+
+- Layered architecture
+- Modular business services
+- DTO-based API contracts
 - Separation of concerns
-- Modular business architecture
-- Service-oriented design
 - Dependency injection
-- DTO-based API communication
-- Repository abstraction
 - Transaction management
-- Association-scoped authorization
 - Centralized exception handling
 - Dynamic query filtering
-- Provider-independent AI architecture
-- Human-in-the-loop action execution
+- Role and permission-based authorization
+- Extensible AI provider integration
 
-## Artificial Intelligence — V3
+---
 
-POTTAL_AI introduces Pottal AI, an intelligent agent integrated directly into the association management platform.
+## 🛠️ Technology Stack
 
-Unlike a standalone chatbot, Pottal AI can interact with authorized business services, retrieve contextual information, analyze association data and prepare administrative actions.
+<div align="center">
 
-The agent operates within the authenticated user's permissions and the current association context.
+<img src="https://skillicons.dev/icons?i=java,spring,postgres,docker,maven,git,github,react,ts,vite" />
 
-### AI Architecture
+</div>
 
-```text
-                       User Request
-                            |
-                      AI Controller
-                            |
-                       AI Chat Service
-                            |
-                     Agent Orchestrator
-                            |
-          +-----------------+-----------------+
-          |                 |                 |
-    Conversation       Model Router      Tool Registry
-       Memory               |                 |
-          |          +------+------+      Tool Executor
-          |          |      |      |          |
-          |        Groq   OpenAI Anthropic    |
-          |                                   |
-          |                          Authorization Checks
-          |                                   |
-          |                          Human Confirmation
-          |                                   |
-          |                           Business Services
-          |                                   |
-          +-------------- PostgreSQL ---------+
-```
+| Category | Technologies |
+|---|---|
+| Programming Language | Java 17 |
+| Backend Framework | Spring Boot 3.5 |
+| Artificial Intelligence | Spring AI 1.0, Groq |
+| Persistence | Spring Data JPA, Hibernate |
+| Database | PostgreSQL, Neon |
+| Dynamic Queries | QueryDSL |
+| Object Mapping | MapStruct |
+| Security | Spring Security, OAuth2, JWT |
+| Identity Management | Keycloak, OpenID Connect |
+| API Communication | REST, JSON, SSE |
+| API Documentation | Swagger, OpenAPI 3 |
+| Email Integration | Brevo |
+| Build & Dependencies | Maven |
+| Containerization | Docker |
+| Frontend | React, TypeScript, Vite |
+| Deployment | Render, Vercel, Neon |
+| Version Control | Git, GitHub |
 
-### AI Providers
+---
 
-The AI module supports a multi-provider architecture.
+## 🔐 Security & Identity Management
 
-| Provider | Model Family | Current Configuration |
-|----------|--------------|-----------------------|
-| Groq | GPT-OSS | Enabled |
-| OpenAI | GPT | Disabled |
-| Anthropic | Claude | Disabled |
+Authentication is centralized through Keycloak using OAuth2 and OpenID Connect.
 
-Groq is the currently configured default provider.
+The Spring Boot backend operates as an OAuth2 Resource Server and independently validates incoming JWT access tokens.
 
-OpenAI and Anthropic can be enabled through application configuration and valid API credentials.
+Application-specific authorization is enforced through Spring Security, association membership and database-backed permissions.
 
-The architecture supports configurable model routing and provider fallback. Automatic fallback is disabled in the current configuration.
+### Role-Based Access Control
 
-### AI Agent Capabilities
+| Role | Access Scope |
+|---|---|
+| `SUPER_ADMIN` | Platform-wide administrative access |
+| `ADMIN` | Administrative operations within authorized associations |
+| `USER` | Personal and permitted association-level operations |
 
-- Contextual business assistance
-- Association information retrieval
-- Member directory analysis
-- Personal profile assistance
-- Personal contribution analysis
-- Association financial analysis
-- Contribution and payment tracking
-- Outstanding contribution analysis
-- Overdue member identification
-- Financial risk analysis
-- Project information retrieval
-- Project budget analysis
-- Project expense analysis
-- General reminder preparation
-- Payment reminder preparation
-- Authorized email reminder execution
-- Conversation history management
-- Context-aware multi-turn conversations
+### AI Access Control
 
-Available capabilities depend on the authenticated user's permissions.
+All three supported roles can access the AI assistant when their effective permissions allow it.
 
-### Tool Calling
-
-Pottal AI uses registered tools to interact with existing business services.
-
-The backend includes 23 registered AI tools covering business information retrieval, analysis and authorized administrative operations.
-
-Each tool is associated with:
-
-- A unique tool name
-- An input schema
-- An execution scope
-- Required permissions
-- Confirmation requirements
-- Execution status
-- Persistent execution records
-
-The AI agent cannot directly execute arbitrary database queries or bypass backend authorization.
-
-### Conversation Memory
-
-The AI module provides persistent conversation management.
-
-Features include:
-
-- Conversation creation
-- Conversation history
-- Conversation renaming
-- Conversation archiving
-- Conversation restoration
-- Message persistence
-- Recent conversation context
-- Configurable context limits
-- Association and user isolation
-
-### Human-in-the-Loop
-
-Sensitive administrative actions require explicit user confirmation before execution.
-
-```text
-User Request
-     |
-AI Analysis
-     |
-Action Preparation
-     |
-Authorization Validation
-     |
-Pending Confirmation
-     |
-     +-------------------+
-     |                   |
-  Approved            Rejected
-     |                   |
-Permission Recheck    Cancellation
-     |
-Action Execution
-     |
-Execution Tracking
-     |
-Result Reporting
-```
-
-The AI agent cannot approve sensitive actions on behalf of the user.
-
-The backend controls confirmation expiration, approval, rejection, cancellation and execution.
-
-### AI Security
-
-The AI module applies multiple security controls:
-
-- JWT-based authentication
-- Association-scoped data access
-- Role-based authorization
-- Permission-based tool access
-- User-specific conversation isolation
-- Restricted financial information access
-- Tool execution authorization
-- Human confirmation for sensitive actions
-- Confirmation expiration
-- Authorization revalidation before execution
-- Approved action payload validation
-- Protection against repeated action execution
-- Persistent execution tracking
-
-Prompt-level security instructions complement backend authorization but do not replace it.
-
-### AI Execution Tracking
-
-The platform persists AI activity through dedicated entities.
-
-| Entity | Responsibility |
-|--------|----------------|
-| AiConversationEntity | Conversation lifecycle |
-| AiMessageEntity | Conversation messages and model metadata |
-| AiToolExecutionEntity | Tool execution tracking |
-| AiActionConfirmationEntity | Sensitive action approval workflow |
-| AiReminderDeliveryEntity | Individual reminder delivery tracking |
-
-The execution records support traceability, troubleshooting and administrative action auditing.
-
-### Reminder Delivery Reliability
-
-The reminder workflow includes:
-
-- Approved recipient validation
-- Recipient eligibility verification
-- Persistent delivery reservations
-- Deterministic idempotency keys
-- Duplicate execution protection
-- Individual delivery status tracking
-- External provider response tracking
-- Uncertain delivery outcome handling
-
-Provider acceptance is distinguished from actual email delivery.
-
-The platform does not automatically retry uncertain sensitive actions.
-
-## Security
-
-POTTAL_AI uses Keycloak as its identity provider and Spring Security as its backend authorization layer.
-
-### Authentication
-
-- OAuth2 Resource Server
-- OpenID Connect
-- JWT access token validation
-- Centralized identity management
-- Keycloak realm roles
-- Protected REST endpoints
-
-### Supported Roles
-
-| Role | Scope |
-|------|-------|
-| USER | Authorized member-level operations |
-| ADMIN | Authorized association administration |
-| SUPER_ADMIN | Platform-level administration |
-
-### Authorization
-
-The authorization model combines global roles, association membership and business permissions.
-
-A user's access to an association does not automatically grant administrative privileges.
-
-The backend validates the user's association membership and required permissions before executing protected operations.
-
-### AI Authorization
+AI capabilities are restricted according to role, association membership and tool-specific permissions.
 
 | Capability | USER | ADMIN | SUPER_ADMIN |
-|------------|------|-------|-------------|
-| AI conversation | Yes | Yes | Yes |
-| Personal information | Yes | Yes | Yes |
-| Member directory | Yes | Yes | Yes |
-| Personal contribution analysis | Yes | Yes | Yes |
-| Association financial analysis | No | Yes | Yes |
-| Outstanding member analysis | No | Yes | Yes |
-| General reminder preparation | Yes | Yes | Yes |
-| Payment reminder preparation | No | Yes | Yes |
-| Confirmation of authorized actions | Yes | Yes | Yes |
+|---|---|---|---|
+| AI Conversation | Authorized | Authorized | Authorized |
+| Personal Statistics | Permission-based | Permission-based | Available |
+| Association Analysis | Permission-based | Permission-based | Available |
+| Financial Administration | Restricted | Permission-based | Available |
+| Platform-wide Operations | Restricted | Restricted | Available |
 
-All operations remain subject to association access, assigned permissions and backend validation.
+### Security Features
 
-## Business Features
+- JWT validation
+- Stateless API authentication
+- OAuth2 / OpenID Connect
+- Role-based access control
+- Association-scoped permissions
+- Keycloak Admin API integration
+- Protected REST endpoints
+- Server-side AI credentials
+- AI tool authorization
+- Sensitive action confirmation
+- Environment-based configuration
 
-### Association Management
+### Keycloak Clients
 
-- Association creation and management
-- Association information updates
-- Association member assignment
-- User assignment
-- Role assignment
-- Association-level administration
+| Client | Type | Purpose |
+|---|---|---|
+| `gestassoc-front` | Public | Browser-based authentication |
+| `gestassoc-api` | Confidential | Backend identity administration |
 
-### Member Management
+---
 
-- Member creation
-- Member profile management
-- Membership history
-- Active and inactive member management
-- Association membership tracking
-
-### Contributions and Payments
-
-- Contribution creation and management
-- Payment tracking
-- Contribution status management
-- Outstanding contribution monitoring
-- Overdue contribution identification
-- Penalty tracking
-- Payment history
-- Multi-currency financial reporting
-
-### Governance
-
-- Executive committee management
-- Bureau member management
-- Administrative role assignment
-- Association governance tracking
-
-### Project Management
-
-- Project creation and management
-- Project budget tracking
-- Project expense management
-- Project partner management
-- Project financial analysis
-
-### Events and Activities
-
-- Association event management
-- Activity management
-- Calendar integration
-
-### Document Management
-
-- Document storage
-- Document access management
-- Document sharing
-
-### Communication
-
-- Email sending through Brevo
-- Email verification codes
-- General reminders
-- Payment reminders
-- Notification management
-- Email history
-
-### Dashboard and Reporting
-
-- Association statistics
-- Member statistics
-- Contribution analytics
-- Financial reporting
-- Project budget analysis
-- Personal statistics
-
-## Project Structure
+## 📂 Backend Project Structure
 
 ```text
-src/
-├── main/
-│   ├── java/
-│   │   └── gestionAssociations/
-│   │       ├── ai/
-│   │       │   ├── memory/
-│   │       │   ├── orchestrator/
-│   │       │   ├── prompt/
-│   │       │   ├── provider/
-│   │       │   ├── router/
-│   │       │   └── tool/
-│   │       ├── configurations/
-│   │       ├── controllers/
-│   │       ├── dto/
-│   │       ├── entity/
-│   │       ├── exception/
-│   │       ├── mapper/
-│   │       ├── repository/
-│   │       ├── security/
-│   │       └── services/
-│   │           └── impl/
-│   └── resources/
-│       └── application.properties
-└── test/
-    └── java/
+GestionAssociations/
+├── database/
+├── src/
+│   ├── main/
+│   │   ├── java/gestionAssociations/
+│   │   │   ├── ai/
+│   │   │   │   ├── memory/
+│   │   │   │   ├── orchestrator/
+│   │   │   │   ├── router/
+│   │   │   │   └── tool/
+│   │   │   ├── controllers/
+│   │   │   ├── dto/
+│   │   │   ├── entity/
+│   │   │   ├── enums/
+│   │   │   ├── exception/
+│   │   │   ├── repository/
+│   │   │   ├── security/
+│   │   │   └── services/
+│   │   └── resources/
+│   │       └── application.properties
+│   └── test/
+├── Dockerfile
+├── pom.xml
+├── .gitignore
+└── README.md
 ```
 
-The existing Java package namespace is retained for compatibility with previous application versions.
+Simplified structure highlighting the main backend components.
 
-## Getting Started
+---
+
+## 🚀 Getting Started
 
 ### Prerequisites
 
 - Java 17 or later
-- Maven 3.9 or later
-- PostgreSQL database
-- Keycloak instance
-- Groq API key
-- Brevo API key for real email operations
-- Git
+- Maven 3.9+
+- PostgreSQL
+- Keycloak
+- Groq API key for AI functionality
 - Docker (optional)
 
-### Clone the Repository
+### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/Adiallo1404/GestionAssociations.git
+git clone --branch v3 https://github.com/Adiallo1404/GestionAssociations.git
+
 cd GestionAssociations
-git switch v3
 ```
 
-The V3 branch must be available in the repository before it can be checked out from a fresh clone.
+### 2. Configure Environment Variables
 
-### Environment Configuration
+Configure the following environment variables in your IDE, operating system or deployment environment.
 
-Create a `.env` file at the project root.
+```properties
+# Application
+PORT=8082
 
-```dotenv
-DB_URL=jdbc:postgresql://localhost:5432/pottal_ai
+# PostgreSQL
+DB_URL=jdbc:postgresql://localhost:5432/gestassoc
 DB_USERNAME=postgres
 DB_PASSWORD=your_database_password
+DB_DDL_AUTO=validate
 
-KEYCLOAK_CLIENT_SECRET=your_keycloak_client_secret
+# Keycloak
+KEYCLOAK_ISSUER_URI=http://localhost:8080/realms/gestassoc
+KEYCLOAK_AUTH_SERVER_URL=http://localhost:8080
+KEYCLOAK_CLIENT_SECRET=your_client_secret
 
+# Email
 BREVO_API_KEY=your_brevo_api_key
 
+# AI Provider
+GROQ_ENABLED=true
 GROQ_API_KEY=your_groq_api_key
 GROQ_MODEL=openai/gpt-oss-120b
+GROQ_MAX_TOKENS=1024
 
-OPENAI_API_KEY=
-ANTHROPIC_API_KEY=
+# Optional AI Providers
+OPENAI_ENABLED=false
+ANTHROPIC_ENABLED=false
 
+# AI Routing
+AI_DEFAULT_PROVIDER=GROQ
+AI_FALLBACK_ENABLED=false
+
+# AI Memory
+AI_MEMORY_MAX_MESSAGES=10
+AI_MEMORY_MAX_CONTEXT_TOKENS=3000
+
+# Sensitive Actions
 AI_ACTIONS_ENABLED=false
 ```
 
-Replace the placeholder values with credentials from your development environment.
+> Never commit real credentials or API keys to version control. The database schema must be initialized and compatible with the application before starting with Hibernate validation enabled.
 
-Configure the Keycloak issuer URI, authentication server URL, realm and client ID in `application.properties` to match your development Keycloak instance.
-
-Never commit the `.env` file or expose API keys, passwords and authentication tokens.
-
-### Build the Project
+### 3. Build and Verify
 
 ```bash
 mvn clean verify
 ```
 
-### Run the Application
+Using the Maven Wrapper on Windows:
 
-Before starting the application, verify that the database and Keycloak configuration point to an isolated development environment.
+```powershell
+.\mvnw.cmd clean verify
+```
+
+### 4. Start the Backend
 
 ```bash
 mvn spring-boot:run
 ```
 
-The backend is available at:
+The backend runs at:
 
+```text
 http://localhost:8082
+```
 
-### Run the Executable JAR
+---
+
+## 📚 API Documentation
+
+Interactive API documentation is provided through Swagger and OpenAPI.
+
+| Environment | Documentation |
+|---|---|
+| Production | [Swagger UI](https://gestionassociations.onrender.com/swagger-ui/index.html) |
+| Local | [Swagger UI](http://localhost:8082/swagger-ui/index.html) |
+
+### AI Chat Endpoints
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/v1/associations/{associationId}/ai/chat` | Standard AI conversation |
+| POST | `/v1/associations/{associationId}/ai/chat/stream` | SSE AI conversation |
+
+Protected endpoints require a valid JWT access token and appropriate permissions.
+
+---
+
+## 🐳 Docker Deployment
+
+Build the backend container:
 
 ```bash
-java -jar target/pottal-ai-api-3.0.0-SNAPSHOT.jar
+docker build -t pottal-ai-api:v3 .
 ```
 
-### Enable AI Actions
-
-Sensitive AI action execution is disabled by default.
-
-```dotenv
-AI_ACTIONS_ENABLED=false
-```
-
-Enable it only in an authorized environment after verifying permissions, confirmation workflows and email provider configuration.
-
-```dotenv
-AI_ACTIONS_ENABLED=true
-```
-
-## API Documentation
-
-The REST API is documented using Swagger and OpenAPI 3.
-
-### Local Development
-
-- Swagger UI: http://localhost:8082/swagger-ui.html
-- OpenAPI specification: http://localhost:8082/api-docs
-
-### Authentication
-
-1. Obtain a valid Keycloak access token.
-2. Open Swagger UI.
-3. Select Authorize.
-4. Provide the JWT access token.
-5. Execute authorized API requests.
-
-## AI API Endpoints
-
-All AI endpoints are scoped to the current association.
-
-### AI Chat
-
-| Method | Endpoint |
-|--------|----------|
-| POST | /v1/associations/{associationId}/ai/chat |
-
-### Conversations
-
-| Method | Endpoint |
-|--------|----------|
-| POST | /v1/associations/{associationId}/ai/conversations |
-| GET | /v1/associations/{associationId}/ai/conversations |
-| GET | /v1/associations/{associationId}/ai/conversations/{conversationId}/messages |
-| PATCH | /v1/associations/{associationId}/ai/conversations/{conversationId}/title |
-| PATCH | /v1/associations/{associationId}/ai/conversations/{conversationId}/archive |
-| PATCH | /v1/associations/{associationId}/ai/conversations/{conversationId}/restore |
-
-### Action Confirmations
-
-| Method | Endpoint |
-|--------|----------|
-| GET | /v1/associations/{associationId}/ai/confirmations |
-| GET | /v1/associations/{associationId}/ai/confirmations/{confirmationId} |
-| POST | /v1/associations/{associationId}/ai/confirmations/{confirmationId}/decision |
-| PATCH | /v1/associations/{associationId}/ai/confirmations/{confirmationId}/cancel |
-
-### Tool Executions
-
-| Method | Endpoint |
-|--------|----------|
-| GET | /v1/associations/{associationId}/ai/tool-executions/{executionId} |
-| GET | /v1/associations/{associationId}/ai/conversations/{conversationId}/tool-executions |
-| GET | /v1/associations/{associationId}/ai/conversations/{conversationId}/messages/{messageId}/tool-executions |
-
-## AI Use Cases
-
-### Personal Contribution Analysis
-
-```text
-Analyse mes cotisations personnelles pour l'année 2026.
-Présente les montants attendus, payés, impayés,
-en retard et les pénalités pour chaque devise.
-```
-
-The agent retrieves authorized personal financial information and presents a structured analysis.
-
-### Association Financial Analysis
-
-```text
-Analyse la situation financière de mon association.
-Identifie les cotisations en retard et présente
-les principaux risques financiers.
-```
-
-This operation requires appropriate association-level financial permissions.
-
-### General Reminder
-
-```text
-Prépare un rappel général pour tous les membres actifs
-concernant notre prochaine réunion.
-```
-
-The agent prepares an authorized reminder and initiates the confirmation workflow.
-
-No email is sent before official approval.
-
-### Payment Reminder
-
-```text
-Prépare un rappel de paiement pour les membres
-ayant des cotisations en retard en 2026.
-```
-
-The agent identifies eligible recipients and prepares an action requiring administrative authorization and confirmation.
-
-## Docker
-
-Build the Docker image:
-
-```bash
-docker build -t pottal-ai-api:3.0.0 .
-```
-
-Run the container with an appropriate development environment configuration:
+Run the container with a configured environment file:
 
 ```bash
 docker run --rm \
   --name pottal-ai-api \
   --env-file .env \
   -p 8082:8082 \
-  pottal-ai-api:3.0.0
+  pottal-ai-api:v3
 ```
 
-The configured database and identity provider must be accessible from the container.
+The database and identity provider must be reachable from the container.
 
-Do not use production credentials for local container testing.
+---
 
-## Testing
+## ☁️ Cloud Infrastructure
 
-The project uses automated tests and manual integration validation.
+```mermaid
+flowchart LR
+    USER[Web / Mobile Browser] --> V[Vercel]
+    V --> R[Render - Spring Boot API]
+    V <--> K[Render - Keycloak]
+    R --> K
+    R --> N[(Neon PostgreSQL)]
+    R --> G[Groq AI]
+    R --> B[Brevo Email]
 
-### Automated Testing
+    classDef cloud fill:#4338ca,color:#fff,stroke:#6366f1
+    classDef data fill:#047857,color:#fff,stroke:#10b981
+    classDef ai fill:#0e7490,color:#fff,stroke:#06b6d4
 
-- JUnit 5
-- Mockito
-- Spring Boot Test
-- Spring Security Test
-- JaCoCo
-
-Run the test suite:
-
-```bash
-mvn clean verify
+    class V,R,K cloud
+    class N data
+    class G ai
 ```
 
-Generate and access the JaCoCo report:
+| Service | Hosting Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend | Render |
+| Identity Provider | Render |
+| Database | Neon |
+| AI Inference | Groq |
+| Email | Brevo |
 
-```text
-target/site/jacoco/index.html
-```
+---
 
-### Backend Validation
+## 🧪 Engineering Practices
 
-The latest successful backend validation before the POTTAL_AI renaming reported:
+- RESTful API design
+- Clean separation of responsibilities
+- DTO validation and mapping
+- Transactional business operations
+- Centralized error handling
+- Structured application logging
+- Dynamic filtering with QueryDSL
+- Secure configuration management
+- AI execution tracking
+- Container-based deployment
+- Git-based version control
 
-| Metric | Result |
-|--------|--------|
-| Tests discovered | 30 |
-| Tests passed | 29 |
-| Tests skipped | 1 |
-| Failures | 0 |
-| Errors | 0 |
-| Maven build | SUCCESS |
+---
 
-### AI Integration Validation
+## 🗺️ Project Roadmap
 
-The following scenarios have been manually tested in a development environment:
+### Version 1 — Core Platform
 
-- AI conversation creation
-- Personal financial analysis
-- Association financial analysis
-- Role-based AI authorization
-- Cross-association access denial
-- Unauthorized financial access denial
-- General reminder preparation
-- Payment reminder preparation
-- Action approval
-- Action cancellation
-- Duplicate confirmation rejection
-- Simulated email provider acceptance
-- Individual reminder delivery tracking
-
-Email execution tests use a mock Brevo provider to avoid sending real emails.
-
-Production email delivery, load testing and broader provider compatibility testing remain to be validated.
-
-## Continuous Integration
-
-GitHub Actions is used to configure automated backend validation.
-
-The CI workflow includes:
-
-- Java environment setup
-- Maven dependency management
-- Project compilation
-- Automated test execution
-- Maven verification
-- JaCoCo coverage reporting
-
-Remote workflow execution for V3 remains to be validated.
-
-## Development Practices
-
-- Clean and maintainable code
-- Modular architecture
-- Layered application design
-- DTO-based communication
-- Service interfaces and implementations
-- Centralized exception handling
-- Bean validation
-- Dynamic QueryDSL filtering
-- Secure authentication and authorization
-- Transaction management
-- Environment-based configuration
-- Automated testing
-- Persistent AI execution tracking
-- Human-in-the-loop AI actions
-
-## Roadmap
-
-### V1 — Core Platform
-
-- [x] JWT authentication
-- [x] Role-based access control
 - [x] Association management
 - [x] Member management
-- [x] Contribution management
-- [x] Payment tracking
-- [x] Executive committee management
+- [x] Contributions management
 - [x] Project management
-- [x] Document management
-- [x] Email communication
-- [x] Swagger documentation
-- [x] Docker support
+- [x] Bureau and governance
+- [x] Documents and communication
 
-### V2 — Identity and Security
+### Version 2 — Security & Cloud
 
 - [x] Keycloak integration
-- [x] OAuth2 Resource Server
-- [x] OpenID Connect
-- [x] Centralized identity management
-- [x] Association-scoped authorization
-- [x] Role and permission management
-- [x] Production deployment
+- [x] OAuth2 / OpenID Connect
+- [x] JWT authentication
+- [x] Role-based access control
+- [x] Docker containerization
+- [x] Cloud deployment
 
-### V3 — POTTAL_AI
+### Version 3 — Artificial Intelligence & Finance
 
 - [x] Spring AI integration
-- [x] Multi-provider AI architecture
-- [x] AI model routing
+- [x] Groq provider integration
 - [x] AI agent orchestration
-- [x] Persistent conversation memory
+- [x] Conversation persistence
 - [x] AI tool registry
-- [x] Business service integration
-- [x] Permission-based tool authorization
-- [x] Association-scoped AI access
-- [x] Financial analysis capabilities
-- [x] Human confirmation workflow
-- [x] General reminder preparation
-- [x] Payment reminder preparation
-- [x] Persistent tool execution tracking
-- [x] Reminder delivery tracking
-- [x] Duplicate execution protection
-- [x] Automated backend tests
-- [x] JaCoCo coverage reporting
-- [x] GitHub Actions workflow configuration
-- [ ] POTTAL_AI backend branding validation
-- [ ] React AI chat interface
-- [ ] Conversation management interface
-- [ ] Action confirmation interface
-- [ ] AI execution status interface
-- [ ] POTTAL_AI frontend branding
-- [ ] Remote CI workflow validation
-- [ ] Isolated staging deployment
-- [ ] End-to-end validation
-- [ ] V3 production release
+- [x] Permission-aware AI tools
+- [x] SSE response support
+- [x] Multi-currency financial model
+- [x] Association hierarchy
+- [x] Consolidated financial reporting
+- [x] Modern frontend dashboard
+- [x] Production deployment
 
 ### Future Enhancements
 
-- [ ] Retrieval-Augmented Generation (RAG)
-- [ ] Semantic document search
-- [ ] Vector database integration
-- [ ] Model Context Protocol (MCP)
-- [ ] Advanced AI analytics
-- [ ] AI usage and cost monitoring
-- [ ] Provider fallback validation
-- [ ] Streaming AI responses
-- [ ] Advanced monitoring and observability
-- [ ] Database migration management
 - [ ] Extended automated test coverage
-- [ ] Performance and load testing
-- [ ] Automated deployment pipelines
+- [ ] Advanced monitoring and observability
+- [ ] Automated database migrations
+- [ ] AI response quality evaluation
+- [ ] Improved token and cost optimization
+- [ ] Retrieval-Augmented Generation (RAG)
+- [ ] Advanced financial forecasting
+- [ ] React Native mobile application
+- [ ] Extended CI/CD automation
 
-## Documentation
+---
 
-Additional project documentation:
+## 🔗 Related Repositories
 
-- [CHANGELOG.md](CHANGELOG.md)
-- [INTEGRATION.md](INTEGRATION.md)
+| Repository | Description |
+|---|---|
+| [GestionAssociations](https://github.com/Adiallo1404/GestionAssociations/tree/v3) | Spring Boot backend and AI agent |
+| [gestion-associations-front](https://github.com/Adiallo1404/gestion-associations-front/tree/v3) | React / TypeScript frontend |
+| [gestassoc-keycloak-image](https://github.com/Adiallo1404/gestassoc-keycloak-image) | Keycloak identity infrastructure |
 
-## Author
+---
 
-**Alassane Diallo**
+## 👨‍💻 About the Author
 
-Software Engineer — Java, Spring Boot, React and Artificial Intelligence
+<div align="center">
 
-Focused on designing secure, scalable and maintainable enterprise applications with intelligent automation and modern software architecture.
+### Alassane Diallo
 
-GitHub: https://github.com/Adiallo1404
+**Full Stack Software Developer**
 
-## POTTAL_AI
+Java • Spring Boot • React • Angular • React Native
 
-**L'intelligence au service du collectif.**
+Artificial Intelligence • Microservices • Secure APIs • Cloud Deployment
 
-Empowering associations through technology, intelligence and collaboration.
-## V3 - Hierarchical financial reporting
+Passionate about building secure, maintainable and intelligent software solutions that address real-world challenges.
 
-The application also supports independent associations and optional parent/child
-organizations. See [V3 finalization guide](V3_FINALISATION.md) for the new consolidated
-endpoint, permissions, calculation rules, migration and deployment checks.
+**Open to full-time software engineering opportunities (CDI) in France.**
+
+[![GitHub](https://img.shields.io/badge/GitHub-Adiallo1404-181717?style=for-the-badge&logo=github)](https://github.com/Adiallo1404)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Alassane_Diallo-0077B5?style=for-the-badge&logo=linkedin)](https://www.linkedin.com/in/alassane-diallo-dev)
+[![Email](https://img.shields.io/badge/Email-Contact_Me-EA4335?style=for-the-badge&logo=gmail&logoColor=white)](mailto:alassanediallozig@gmail.com)
+
+---
+
+### ⭐ Support the Project
+
+If you find POTTAL AI interesting, consider giving this repository a star.
+
+**POTTAL AI — Technology, Intelligence & Community**
+
+![Visitors](https://komarev.com/ghpvc/?username=Adiallo1404&label=Profile%20views&color=6366f1&style=flat-square)
+
+</div>
