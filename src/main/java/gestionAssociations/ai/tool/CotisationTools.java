@@ -189,7 +189,9 @@ public class CotisationTools {
             description = """
                     Retrieves member contribution statuses for a given
                     period within the current association.
-                    Includes paid, unpaid and overdue contributions.
+                    Includes paid, unpaid and overdue contribution statuses.
+                    A contribution amount is the assessed amount, not the
+                    amount received or remaining after partial payments.
                     Restricted to association administrators.
                     Dates must use YYYY-MM-DD format.
                     Page numbering starts at zero.

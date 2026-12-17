@@ -41,6 +41,9 @@ public class StatisticsTools {
                     Project budgets and expenses are cumulative amounts.
                     Current statuses are not historical snapshots.
                     Contribution amounts exclude penalties.
+                    Status-based amounts are not payment ledger totals and
+                    may not account for partial payments. Use the financial
+                    summary tool for current consolidated financial amounts.
 
                     Use this tool for association reports, performance
                     analysis and evidence-based recommendations.

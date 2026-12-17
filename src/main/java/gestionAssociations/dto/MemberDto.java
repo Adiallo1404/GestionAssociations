@@ -1,5 +1,7 @@
+
 package gestionAssociations.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -17,7 +19,6 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class MemberDto {
 
-    // Read-only: set by the server on creation
     private Long id;
 
     @NotBlank(message = "First name is required")
@@ -45,10 +46,14 @@ public class MemberDto {
 
     private Boolean active;
 
-    // Required on creation; ignored on update (association cannot be changed)
+    // Set automatically by the server on creation
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
+    private LocalDateTime createdAt;
+
+    // Association cannot be changed after creation
     @NotNull(message = "Association ID is required")
     private Long associationId;
 
-    // Read-only: populated by the server from the association entity
+    // Populated from the association entity
     private String associationName;
 }

@@ -861,3 +861,8 @@ GitHub: https://github.com/Adiallo1404
 **L'intelligence au service du collectif.**
 
 Empowering associations through technology, intelligence and collaboration.
+## V3 - Hierarchical financial reporting
+
+The application also supports independent associations and optional parent/child
+organizations. See [V3 finalization guide](V3_FINALISATION.md) for the new consolidated
+endpoint, permissions, calculation rules, migration and deployment checks.

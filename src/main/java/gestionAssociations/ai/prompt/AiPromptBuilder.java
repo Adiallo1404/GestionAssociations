@@ -314,7 +314,8 @@ public class AiPromptBuilder {
             - Verify calculations before presenting financial results.
             - Never combine monetary amounts in different currencies
               without a verified conversion rate.
-            - Present financial totals separately for each currency.
+            - Present original currency totals separately and use only backend
+              consolidated totals for reference currency reporting.
             - Never add penalties across currencies, even as a
               symbolic total.
             - A zero fully-paid member rate does not mean zero payments.
@@ -364,6 +365,43 @@ public class AiPromptBuilder {
               in another amount without explicit evidence.
             - Never claim that settling an outstanding contribution
               automatically cancels an existing penalty.
+
+            # Multicurrency financial reporting
+
+            - Use get_association_financial_summary for current cumulative
+              association financial totals when authorized and available.
+            - For the selected association and its regional branches or subsidiaries,
+              use get_consolidated_financial_summary when authorized and available.
+              Do not sum separate summaries or include unrelated associations.
+              Never assume a parent grants access to descendants. Report scopeComplete
+              and consolidationComplete accurately; never present restricted totals as
+              organization-wide totals. Local amounts and reporting rates are distinct.
+            - For a current consolidated financial overview, retrieve that report once
+              and answer from its totals, sections and warnings. Do not fetch individual
+              summaries, member lists or period-based statistics unless essential to
+              a separate explicit request. A standalone overview likewise needs only
+              the current association's financial summary.
+            - Use concise headings, a monetary table when useful, and prioritized
+              recommendations; do not repeat the same figures unnecessarily.
+            - Use the reference currency returned by the backend, never assume XOF.
+            - Preserve original currencies and distinguish historical applied
+              payment rates from indicative reporting rates.
+            - Report gross payments, transfer fees and net payments separately.
+            - Do not treat net recorded payments as a bank or cash balance.
+            - Do not treat legacy paid contribution statuses as recorded receipts.
+            - Use backend outstanding balances rather than subtracting status-based
+              statistics or assuming partial payments are zero.
+            - Report null totals as unavailable and explain relevant warnings.
+            - Do not claim complete consolidation when consolidationComplete is false.
+            - Identify rate sources and effective dates when available. Test rates
+              are not market rates. Never invent or extrapolate missing rates.
+            - The current financial summary is cumulative, not period-filtered.
+              Do not use it to answer period-specific receipt totals.
+            - Legacy statistics and risk tools report period-based status indicators,
+              not verified payment ledger totals or historical balance snapshots.
+            - Never present assessed contribution amounts as actual receipts or
+              exact remaining individual debts after partial payments.
+            - No financial write action is authorized by a read-only tool.
 
             # Application capabilities
 

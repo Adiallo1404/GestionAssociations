@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -68,9 +69,17 @@ public class AiModelRouter {
             AiProvider preferredProvider,
             Function<ChatClient, T> operation) {
 
-        Objects.requireNonNull(
-                operation, "AI operation is required"
-        );
+        return executeStreaming(preferredProvider, operation, () -> false);
+    }
+
+    /** Prevents retries and fallback after a response has been published. */
+    public <T> RoutingResult<T> executeStreaming(
+            AiProvider preferredProvider,
+            Function<ChatClient, T> operation,
+            BooleanSupplier published) {
+
+        Objects.requireNonNull(operation, "AI operation is required");
+        Objects.requireNonNull(published, "Publication state is required");
 
         AiProvider primaryProvider = preferredProvider != null
                 ? preferredProvider
@@ -95,7 +104,7 @@ public class AiModelRouter {
                 T response = executeWithRetry(
                         provider,
                         chatClient,
-                        operation
+                        operation, published
                 );
 
                 long responseTimeMs = elapsedTimeMs(startedAt);
@@ -125,14 +134,15 @@ public class AiModelRouter {
                 boolean hasNextProvider =
                         index < candidates.size() - 1;
 
-                if (Thread.currentThread().isInterrupted()
+                if (published.getAsBoolean() || Thread.currentThread().isInterrupted()
                         || !hasNextProvider
                         || !isFallbackEligible(exception)) {
 
-                    log.warn(
+                    log.error(
                             "AI routing failed - provider: {}, errorType: {}",
                             provider,
-                            exception.getClass().getSimpleName()
+                            exception.getClass().getSimpleName(),
+                            exception
                     );
 
                     throw exception;
@@ -160,7 +170,8 @@ public class AiModelRouter {
     private <T> T executeWithRetry(
             AiProvider provider,
             ChatClient chatClient,
-            Function<ChatClient, T> operation) {
+            Function<ChatClient, T> operation,
+            BooleanSupplier published) {
 
         int attempts = Math.max(1, maxAttempts);
 
@@ -180,7 +191,7 @@ public class AiModelRouter {
                 boolean retryable =
                         rateLimited || isFallbackEligible(exception);
 
-                if (Thread.currentThread().isInterrupted()
+                if (published.getAsBoolean() || Thread.currentThread().isInterrupted()
                         || !retryable
                         || attempt >= attempts) {
 

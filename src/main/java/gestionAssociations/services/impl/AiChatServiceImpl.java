@@ -13,10 +13,14 @@ import gestionAssociations.services.AiChatService;
 import gestionAssociations.services.AiConversationService;
 import gestionAssociations.services.AiMessageService;
 import lombok.AccessLevel;
+
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+
+import java.util.Objects;
+import java.util.function.Consumer;
 
 @Slf4j
 @Service
@@ -37,10 +41,47 @@ public class AiChatServiceImpl implements AiChatService {
             Long associationId,
             AiChatRequestDto request) {
 
+        return processChat(
+                associationId,
+                request,
+                null
+        );
+    }
+
+    @Override
+    public AiChatResponseDto streamChat(
+            Long associationId,
+            AiChatRequestDto request,
+            Consumer<String> onChunk) {
+
+        Objects.requireNonNull(
+                onChunk,
+                "Streaming callback is required"
+        );
+
+        return processChat(
+                associationId,
+                request,
+                onChunk
+        );
+    }
+
+    /**
+     * Processes standard and streaming chat requests.
+     */
+    private AiChatResponseDto processChat(
+            Long associationId,
+            AiChatRequestDto request,
+            Consumer<String> onChunk) {
+
         validateAssociationId(associationId);
         validateChatRequest(request);
+
         securityUtils.checkAssociationAccess(associationId);
-        securityUtils.checkPermission(associationId, Permission.AI_CHAT);
+        securityUtils.checkPermission(
+                associationId,
+                Permission.AI_CHAT
+        );
 
         long startedAt = System.nanoTime();
 
@@ -57,25 +98,39 @@ public class AiChatServiceImpl implements AiChatService {
                 );
 
         log.info(
-                "chat started - associationId: {}, conversationId: {}, messageId: {}",
+                "Chat started - associationId: {}, conversationId: {}, messageId: {}, streaming: {}",
                 associationId,
                 conversation.getId(),
-                userMessage.getId()
+                userMessage.getId(),
+                onChunk != null
         );
 
-        AiChatResponseDto response =
-                aiAgentOrchestrator.execute(
-                        associationId,
-                        conversation.getId(),
-                        userMessage.getId()
-                );
+        AiChatResponseDto response;
+
+        if (onChunk == null) {
+
+            response = aiAgentOrchestrator.execute(
+                    associationId,
+                    conversation.getId(),
+                    userMessage.getId()
+            );
+
+        } else {
+
+            response = aiAgentOrchestrator.executeStreaming(
+                    associationId,
+                    conversation.getId(),
+                    userMessage.getId(),
+                    onChunk
+            );
+        }
 
         response.setTotalExecutionTimeMs(
                 elapsedTimeMs(startedAt)
         );
 
         log.info(
-                "chat end ok - conversationId: {}, durationMs: {}",
+                "Chat completed - conversationId: {}, durationMs: {}",
                 conversation.getId(),
                 response.getTotalExecutionTimeMs()
         );
@@ -91,13 +146,17 @@ public class AiChatServiceImpl implements AiChatService {
 
         validateAssociationId(associationId);
         validateActionDecision(confirmationId, request);
+
         securityUtils.checkAssociationAccess(associationId);
-        securityUtils.checkPermission(associationId, Permission.AI_CHAT);
+        securityUtils.checkPermission(
+                associationId,
+                Permission.AI_CHAT
+        );
 
         long startedAt = System.nanoTime();
 
         log.info(
-                "processActionDecision started - associationId: {}, confirmationId: {}",
+                "Action decision started - associationId: {}, confirmationId: {}",
                 associationId,
                 confirmationId
         );
@@ -114,7 +173,7 @@ public class AiChatServiceImpl implements AiChatService {
         );
 
         log.info(
-                "processActionDecision end ok - confirmationId: {}, durationMs: {}",
+                "Action decision completed - confirmationId: {}, durationMs: {}",
                 confirmationId,
                 response.getTotalExecutionTimeMs()
         );
@@ -180,6 +239,7 @@ public class AiChatServiceImpl implements AiChatService {
     private void validateChatRequest(AiChatRequestDto request) {
 
         if (request == null) {
+
             throw new IllegalArgumentException(
                     "Chat request is required"
             );

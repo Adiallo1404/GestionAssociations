@@ -255,6 +255,9 @@ public class ProjectTools {
                     remaining budget, budget utilization percentage
                     and budget overrun status.
                     Budget utilization is not project completion progress.
+                    Amounts use the project currency. Remaining budget is
+                    not cash. Use the association financial summary for
+                    consolidated budgets in the reference currency.
                     Requires administrative financial permissions.
                     """
     )

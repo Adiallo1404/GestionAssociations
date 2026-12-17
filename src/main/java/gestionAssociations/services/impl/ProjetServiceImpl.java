@@ -1,5 +1,11 @@
 package gestionAssociations.services.impl;
 
+import gestionAssociations.utils.CurrencyUtils;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
 import gestionAssociations.dto.DepenseProjetDto;
 import gestionAssociations.dto.PartenaireProjetDto;
 import gestionAssociations.dto.ProjetDto;
@@ -47,6 +53,7 @@ public class ProjetServiceImpl implements ProjetService {
     DepenseProjetMapper        depenseMapper;
     PartenaireProjetMapper     partenaireMapper;
     SecurityUtils              securityUtils;
+    EntityManager entityManager;
 
     @Override
     public ProjetDto createProjet(ProjetDto dto) {
@@ -64,6 +71,9 @@ public class ProjetServiceImpl implements ProjetService {
         AssociationEntity association = associationRepository.findById(dto.getAssociationId())
                 .orElseThrow(() -> new ResourceNotFoundException(ASSOCIATION, dto.getAssociationId()));
 
+        securityUtils.checkAssociationAdminAccess(association.getId());
+        dto.setDevise(CurrencyUtils.normalize(dto.getDevise()));
+        validateMoney(dto.getBudget(), dto.getDevise(), false);
         ProjetEntity entity = projetMapper.toEntity(dto);
         entity.setAssociation(association);
 
@@ -88,14 +98,21 @@ public class ProjetServiceImpl implements ProjetService {
     @Override
     public ProjetDto updateProjet(Long id, ProjetDto dto) {
 
-        ProjetEntity existing = projetRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(PROJET, id));
+        ProjetEntity existing = getProjetForUpdate(id);
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(existing.getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(existing.getAssociation().getId());
 
         // Delegate field mapping to the mapper to avoid manual setter chains
+        if (dto.getAssociationId() != null && !dto.getAssociationId().equals(existing.getAssociation().getId())) {
+            throw new IllegalArgumentException("The project association cannot be changed");
+        }
+        String current = CurrencyUtils.normalize(existing.getDevise());
+        String requested = dto.getDevise() == null ? current : CurrencyUtils.normalize(dto.getDevise());
+        if (!current.equals(requested) && !existing.getDepenses().isEmpty()) {
+            throw new IllegalStateException("Project currency cannot be changed after recording expenses");
+        }
+        validateMoney(dto.getBudget() == null ? existing.getBudget() : dto.getBudget(), requested, false);
+        dto.setDevise(requested);
         projetMapper.updateEntity(dto, existing);
 
         if (dto.getChefDeProjetId() != null) {
@@ -139,12 +156,9 @@ public class ProjetServiceImpl implements ProjetService {
     @Override
     public void deleteProjet(Long id) {
 
-        ProjetEntity entity = projetRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException(PROJET, id));
+        ProjetEntity entity = getProjetForUpdate(id);
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(entity.getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(entity.getAssociation().getId());
 
         projetRepository.delete(entity);
         log.info("deleteProjet ok - id: {}", id);
@@ -175,13 +189,11 @@ public class ProjetServiceImpl implements ProjetService {
     @Override
     public DepenseProjetDto addDepense(Long projetId, DepenseProjetDto dto) {
 
-        ProjetEntity projet = projetRepository.findById(projetId)
-                .orElseThrow(() -> new ResourceNotFoundException(PROJET, projetId));
+        ProjetEntity projet = getProjetForUpdate(projetId);
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(projet.getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(projet.getAssociation().getId());
 
+        validateMoney(dto.getMontant(), CurrencyUtils.normalize(projet.getDevise()), true);
         DepenseProjetEntity entity = depenseMapper.toEntity(dto);
         entity.setProjet(projet);
         DepenseProjetEntity saved = depenseRepository.save(entity);
@@ -195,12 +207,14 @@ public class ProjetServiceImpl implements ProjetService {
         DepenseProjetEntity existing = depenseRepository.findById(depenseId)
                 .orElseThrow(() -> new ResourceNotFoundException(DEPENSE, depenseId));
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(existing.getProjet().getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(existing.getProjet().getAssociation().getId());
 
         // Delegate field mapping to the mapper to avoid manual setter chains
+        ProjetEntity projet = getProjetForUpdate(existing.getProjet().getId());
+        entityManager.refresh(existing);
+        validateMoney(dto.getMontant() == null ? existing.getMontant() : dto.getMontant(), CurrencyUtils.normalize(projet.getDevise()), true);
         depenseMapper.updateEntity(dto, existing);
+        existing.setProjet(projet);
 
         DepenseProjetEntity updated = depenseRepository.save(existing);
         log.info("updateDepense ok - id: {}", updated.getId());
@@ -213,10 +227,9 @@ public class ProjetServiceImpl implements ProjetService {
         DepenseProjetEntity entity = depenseRepository.findById(depenseId)
                 .orElseThrow(() -> new ResourceNotFoundException(DEPENSE, depenseId));
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(entity.getProjet().getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(entity.getProjet().getAssociation().getId());
 
+        getProjetForUpdate(entity.getProjet().getId());
         depenseRepository.delete(entity);
         log.info("deleteDepense ok - id: {}", depenseId);
     }
@@ -245,9 +258,7 @@ public class ProjetServiceImpl implements ProjetService {
         ProjetEntity projet = projetRepository.findById(projetId)
                 .orElseThrow(() -> new ResourceNotFoundException(PROJET, projetId));
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(projet.getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(projet.getAssociation().getId());
 
         PartenaireProjetEntity entity = partenaireMapper.toEntity(dto);
         entity.setProjet(projet);
@@ -262,9 +273,7 @@ public class ProjetServiceImpl implements ProjetService {
         PartenaireProjetEntity existing = partenaireRepository.findById(partenaireId)
                 .orElseThrow(() -> new ResourceNotFoundException(PARTENAIRE, partenaireId));
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(existing.getProjet().getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(existing.getProjet().getAssociation().getId());
 
         // Delegate field mapping to the mapper to avoid manual setter chains
         partenaireMapper.updateEntity(dto, existing);
@@ -280,9 +289,7 @@ public class ProjetServiceImpl implements ProjetService {
         PartenaireProjetEntity entity = partenaireRepository.findById(partenaireId)
                 .orElseThrow(() -> new ResourceNotFoundException(PARTENAIRE, partenaireId));
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(entity.getProjet().getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(entity.getProjet().getAssociation().getId());
 
         partenaireRepository.delete(entity);
         log.info("deletePartenaire ok - id: {}", partenaireId);
@@ -320,6 +327,25 @@ public class ProjetServiceImpl implements ProjetService {
         if (!associationRepository.existsByIdAndUserAssociationRolesUserId(
                 associationId, securityUtils.getCurrentUser().getId())) {
             throw new AccessDeniedException("Access denied: you do not belong to this association");
+        }
+    }
+
+    private ProjetEntity getProjetForUpdate(Long id) {
+        ProjetEntity projet = entityManager.find(ProjetEntity.class, id, LockModeType.PESSIMISTIC_WRITE);
+        if (projet == null) throw new ResourceNotFoundException(PROJET, id);
+        return projet;
+    }
+
+    private void validateMoney(BigDecimal amount, String currency, boolean positive) {
+        if (amount == null && !positive) return;
+        if (amount == null || amount.signum() < 0 || (positive && amount.signum() == 0)
+                || amount.compareTo(new BigDecimal("10000000000000")) >= 0) {
+            throw new IllegalArgumentException("Invalid project financial amount");
+        }
+        try {
+            amount.setScale(Math.min(2, CurrencyUtils.getFractionDigits(currency)), RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("Invalid monetary precision for " + currency, ex);
         }
     }
 }

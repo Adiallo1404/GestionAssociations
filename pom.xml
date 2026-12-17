@@ -30,6 +30,8 @@
         <querydsl.version>5.1.0</querydsl.version>
         <mapstruct.version>1.5.5.Final</mapstruct.version>
         <spring-ai.version>1.0.3</spring-ai.version>
+        <poi.version>5.4.1</poi.version>
+        <openpdf.version>2.0.3</openpdf.version>
     </properties>
 
     <!-- Dependency Management -->
@@ -152,6 +154,19 @@
             <version>2.8.6</version>
         </dependency>
 
+        <!-- Financial Report Generation -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.github.librepdf</groupId>
+            <artifactId>openpdf</artifactId>
+            <version>${openpdf.version}</version>
+        </dependency>
+
         <!-- Testing -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -241,6 +256,7 @@
                             <version>${querydsl.version}</version>
                             <classifier>jakarta</classifier>
                         </path>
+
 
                         <!-- Jakarta Persistence API -->
                         <path>

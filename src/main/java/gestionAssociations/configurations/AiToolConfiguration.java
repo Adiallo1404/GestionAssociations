@@ -253,6 +253,14 @@ public class AiToolConfiguration {
 
             switch (toolName) {
 
+                case "get_consolidated_financial_summary" ->
+                        aiToolRegistry.register(
+                                callback,
+                                Set.of(Permission.ASSOCIATION_FINANCIAL_READ),
+                                AiToolRegistry.ToolScope.ASSOCIATION_ADMIN,
+                                false
+                        );
+
                 case "get_association_financial_summary",
                      "get_association_financial_risks" ->
 

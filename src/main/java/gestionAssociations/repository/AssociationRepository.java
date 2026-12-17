@@ -21,6 +21,11 @@ import java.util.Set;
 public interface AssociationRepository extends JpaRepository<AssociationEntity, Long>,
         QuerydslPredicateExecutor<AssociationEntity> {
 
+    boolean existsByParentAssociationId(Long parentAssociationId);
+
+    @Query("SELECT a.id FROM AssociationEntity a WHERE a.parentAssociationId = :parentId ORDER BY a.id")
+    List<Long> findChildIds(@Param("parentId") Long parentId);
+
     Optional<AssociationEntity> findByName(String name);
     List<AssociationEntity> findByCity(String city);
     List<AssociationEntity> findByNameContainingIgnoreCase(String name);
@@ -68,6 +73,10 @@ public interface AssociationRepository extends JpaRepository<AssociationEntity, 
         // Filter by city (case-insensitive partial match)
         if (filter.getCity() != null && !filter.getCity().isBlank()) {
             builder.and(assoc.city.containsIgnoreCase(filter.getCity()));
+        }
+
+        if (filter.getParentAssociationId() != null) {
+            builder.and(assoc.parentAssociationId.eq(filter.getParentAssociationId()));
         }
 
         // Filter by creation date range

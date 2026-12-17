@@ -59,8 +59,12 @@ public class SecurityConfiguration {
                             .requestMatchers("/v1/calendar/**")
                             .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
-                            // AI chat
-                            .requestMatchers(HttpMethod.POST, "/v1/associations/*/ai/chat")
+                            // AI chat and streaming
+                            .requestMatchers(
+                                    HttpMethod.POST,
+                                    "/v1/associations/*/ai/chat",
+                                    "/v1/associations/*/ai/chat/stream"
+                            )
                             .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             // AI conversations
@@ -70,10 +74,12 @@ public class SecurityConfiguration {
                             .requestMatchers(HttpMethod.POST, "/v1/associations/*/ai/conversations")
                             .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
-                            .requestMatchers(HttpMethod.PATCH,
+                            .requestMatchers(
+                                    HttpMethod.PATCH,
                                     "/v1/associations/*/ai/conversations/*/title",
                                     "/v1/associations/*/ai/conversations/*/archive",
-                                    "/v1/associations/*/ai/conversations/*/restore")
+                                    "/v1/associations/*/ai/conversations/*/restore"
+                            )
                             .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             // AI tool executions
@@ -166,10 +172,10 @@ public class SecurityConfiguration {
                             .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             .requestMatchers(HttpMethod.POST, "/v1/members/**")
-                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             .requestMatchers(HttpMethod.PUT, "/v1/members/**")
-                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             .requestMatchers(HttpMethod.DELETE, "/v1/members/**")
                             .hasRole("SUPER_ADMIN")
@@ -179,13 +185,13 @@ public class SecurityConfiguration {
                             .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             .requestMatchers(HttpMethod.POST, "/v1/bureaux/**")
-                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             .requestMatchers(HttpMethod.PUT, "/v1/bureaux/**")
-                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             .requestMatchers(HttpMethod.PATCH, "/v1/bureaux/**")
-                            .hasAnyRole("ADMIN", "SUPER_ADMIN")
+                            .hasAnyRole("USER", "ADMIN", "SUPER_ADMIN")
 
                             .requestMatchers(HttpMethod.DELETE, "/v1/bureaux/**")
                             .hasRole("SUPER_ADMIN")
@@ -257,11 +263,17 @@ public class SecurityConfiguration {
 
         configuration.setAllowedOrigins(List.of(
                 "http://localhost:5173",
-                "https://gestion-associations-front.vercel.app"
+                "https://gestion-associations-front.vercel.app",
+                "https://pottalai.vercel.app"
         ));
 
         configuration.setAllowedMethods(List.of(
-                "GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"
+                "GET",
+                "POST",
+                "PUT",
+                "DELETE",
+                "PATCH",
+                "OPTIONS"
         ));
 
         configuration.setAllowedHeaders(List.of("*"));

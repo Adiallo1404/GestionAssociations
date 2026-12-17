@@ -108,11 +108,15 @@ public class AssociationController {
             @RequestParam(value = "dateCreationTo", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime dateCreationTo,
 
+            @Parameter(description = "Filter by parent association ID")
+            @RequestParam(value = "parentAssociationId", required = false) Long parentAssociationId,
+
             @Parameter(hidden = true) Pageable pageable) {
 
         AssociationFilter filter = AssociationFilter.builder()
                 .name(name)
                 .city(city)
+                .parentAssociationId(parentAssociationId)
                 .dateCreationFrom(dateCreationFrom)
                 .dateCreationTo(dateCreationTo)
                 .build();

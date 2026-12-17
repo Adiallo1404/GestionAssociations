@@ -1,9 +1,13 @@
 package gestionAssociations.ai.tool;
 
 import gestionAssociations.dto.AssociationStatisticsDto;
+import gestionAssociations.dto.FinancialSummaryDto;
+import gestionAssociations.dto.ConsolidatedFinancialSummaryDto;
+import gestionAssociations.services.ConsolidatedFinancialSummaryService;
 import gestionAssociations.enums.Permission;
 import gestionAssociations.security.SecurityUtils;
 import gestionAssociations.services.StatisticsService;
+import gestionAssociations.services.FinancialSummaryService;
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.FieldDefaults;
@@ -23,49 +27,51 @@ import java.util.List;
 public class FinancialTools {
 
     StatisticsService statisticsService;
+    FinancialSummaryService financialSummaryService;
+    ConsolidatedFinancialSummaryService consolidatedFinancialSummaryService;
     SecurityUtils securityUtils;
 
     @Tool(
             name = "get_association_financial_summary",
             description = """
-                    Retrieves the financial summary of the authorized association.
-
-                    Includes expected contributions, collected contributions,
-                    outstanding amounts, overdue amounts, project budgets,
-                    cumulative project expenses and remaining project budgets.
-
-                    All monetary amounts are grouped by currency.
-                    Never add amounts from different currencies.
-
-                    This is a partial financial report, not a complete
-                    accounting statement or actual cash balance.
-
-                    Contribution amounts exclude penalties.
-                    Project expenses are cumulative, not period-specific.
+                    Retrieves the current cumulative financial summary of the
+                    authorized association, without a date filter.
+                    Returns recorded gross payments, transfer fees, net payments,
+                    outstanding contributions, project budgets and expenses,
+                    reference currency, original currency breakdown and warnings.
+                    Historical payment conversions are distinct from indicative
+                    budget and outstanding contribution conversions.
+                    Null totals are unavailable, not zero. Legacy paid statuses
+                    are not evidence of recorded payment transactions.
+                    This is not a cash balance or complete accounting statement.
                     """
     )
-    public FinancialSummary getAssociationFinancialSummary(
-
-            @ToolParam(description = "Start date in YYYY-MM-DD format")
-            String startDate,
-
-            @ToolParam(description = "End date in YYYY-MM-DD format")
-            String endDate,
-
+    public FinancialSummaryDto getAssociationFinancialSummary(
             ToolContext toolContext) {
 
-        AssociationStatisticsDto statistics =
-                loadStatistics(startDate, endDate, toolContext);
+        Long associationId = getAssociationId(toolContext);
+        securityUtils.checkAssociationAdminAccess(associationId);
+        securityUtils.checkPermission(
+                associationId, Permission.ASSOCIATION_FINANCIAL_READ);
 
-        return new FinancialSummary(
-                statistics.getAssociationId(),
-                statistics.getAssociationName(),
-                statistics.getPeriodStart(),
-                statistics.getPeriodEnd(),
-                statistics.getContributions().getAmountsByCurrency(),
-                statistics.getProjects().getBudgetsByCurrency(),
-                statistics.getProjects().getOverBudgetProjects()
-        );
+        return financialSummaryService.getFinancialSummary(associationId);
+    }
+
+    @Tool(
+            name = "get_consolidated_financial_summary",
+            description = """
+                    Retrieves cumulative financial totals for the current association
+                    and its authorized descendants, expressed in the current
+                    association's reference currency. Each association is counted once.
+                    Sections include local summaries and reporting exchange rates.
+                    Scope restrictions and unavailable values are explicitly reported.
+                    This is not a cash balance, complete accounting statement,
+                    or a date-filtered report. Null totals mean unavailable, not zero.
+                    """
+    )
+    public ConsolidatedFinancialSummaryDto getConsolidatedFinancialSummary(ToolContext toolContext) {
+        Long associationId = getAssociationId(toolContext);
+        return consolidatedFinancialSummaryService.getConsolidatedFinancialSummary(associationId);
     }
 
     @Tool(
@@ -81,6 +87,11 @@ public class FinancialTools {
                     The payment rate represents the proportion of members
                     fully paid up according to contribution tracking,
                     not the proportion of individual contributions paid.
+
+                    These are legacy period-based status indicators, not
+                    payment ledger totals or verified remaining debts after
+                    partial payments. Use the current financial summary for
+                    actual recorded payments and current outstanding balances.
 
                     Do not infer insolvency or actual cash shortages
                     from these indicators alone.
@@ -193,19 +204,6 @@ public class FinancialTools {
                     exception
             );
         }
-    }
-
-    public record FinancialSummary(
-            Long associationId,
-            String associationName,
-            LocalDate periodStart,
-            LocalDate periodEnd,
-            List<AssociationStatisticsDto.ContributionAmountStatistics>
-                    contributionAmountsByCurrency,
-            List<AssociationStatisticsDto.ProjectBudgetStatistics>
-                    projectBudgetsByCurrency,
-            long overBudgetProjects
-    ) {
     }
 
     public record FinancialRiskSummary(

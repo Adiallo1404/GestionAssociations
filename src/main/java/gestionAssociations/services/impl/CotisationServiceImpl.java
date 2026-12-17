@@ -1,5 +1,11 @@
 package gestionAssociations.services.impl;
 
+import gestionAssociations.repository.PaiementRepository;
+import gestionAssociations.utils.CurrencyUtils;
+import java.math.RoundingMode;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+
 import gestionAssociations.dto.CotisationDto;
 import gestionAssociations.dto.MembreCotisationStatusDto;
 import gestionAssociations.dto.filter.CotisationFilter;
@@ -45,16 +51,20 @@ public class CotisationServiceImpl implements CotisationService {
     MemberRepository      memberRepository;
     CotisationMapper      cotisationMapper;
     SecurityUtils         securityUtils;
+    PaiementRepository paiementRepository;
+    EntityManager entityManager;
 
     @Override
     public CotisationDto createCotisation(CotisationDto dto) {
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(dto.getAssociationId());
-        }
+        securityUtils.checkAssociationAdminAccess(dto.getAssociationId());
 
         validatePeriode(dto);
         validateMontant(dto.getMontant());
+        validatePaymentFields(dto);
+        dto.setDevise(CurrencyUtils.normalize(dto.getDevise()));
+        validateMoney(dto.getMontant(), dto.getDevise());
+        validateMoney(dto.getMontantPenalite(), dto.getDevise());
 
         AssociationEntity association = getAssociationOrThrow(dto.getAssociationId());
         MemberEntity      member      = getMemberOrThrow(dto.getMemberId());
@@ -68,6 +78,10 @@ public class CotisationServiceImpl implements CotisationService {
         CotisationEntity entity = cotisationMapper.toEntity(dto);
         entity.setAssociation(association);
         entity.setMember(member);
+        entity.setDatePaiement(null);
+        entity.setReferencePaiement(null);
+        if (entity.getStatut() == null) entity.setStatut(StatutCotisation.EN_ATTENTE);
+        if (entity.getMontantPenalite() == null) entity.setMontantPenalite(BigDecimal.ZERO);
 
         CotisationEntity saved = cotisationRepository.save(entity);
         log.info("createCotisation ok - id: {}, montant: {}", saved.getId(), saved.getMontant());
@@ -77,12 +91,12 @@ public class CotisationServiceImpl implements CotisationService {
     @Override
     public CotisationDto updateCotisation(Long id, CotisationDto dto) {
 
-        CotisationEntity existing = getCotisationOrThrow(id);
+        CotisationEntity existing = getCotisationForUpdate(id);
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(existing.getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(existing.getAssociation().getId());
+        validateFinancialModification(existing);
 
+        validatePaymentFields(dto);
         // Member cannot be changed after creation
         if (dto.getMemberId() != null
                 && !dto.getMemberId().equals(existing.getMember().getId())) {
@@ -93,7 +107,7 @@ public class CotisationServiceImpl implements CotisationService {
             validateMontant(dto.getMontant());
             existing.setMontant(dto.getMontant());
         }
-        if (dto.getDevise()            != null) existing.setDevise(dto.getDevise());
+        if (dto.getDevise()            != null) existing.setDevise(CurrencyUtils.normalize(dto.getDevise()));
         if (dto.getStatut()            != null) existing.setStatut(dto.getStatut());
         if (dto.getPeriodeDebut() != null || dto.getPeriodeFin() != null) {
             CotisationDto merged = buildMergedDto(existing, dto);
@@ -103,27 +117,12 @@ public class CotisationServiceImpl implements CotisationService {
         }
         if (dto.getDateEcheance()      != null) existing.setDateEcheance(dto.getDateEcheance());
         if (dto.getMontantPenalite()   != null) existing.setMontantPenalite(dto.getMontantPenalite());
-        if (dto.getReferencePaiement() != null) existing.setReferencePaiement(dto.getReferencePaiement());
 
-        // Reassigning the association is a sensitive operation — restricted and validated
-        if (dto.getAssociationId() != null
-                && !dto.getAssociationId().equals(existing.getAssociation().getId())) {
-
-            if (!securityUtils.isSuperAdmin()) {
-                throw new AccessDeniedException(
-                        "Only SUPER_ADMIN can reassign a contribution to a different association");
-            }
-
-            AssociationEntity newAssociation = getAssociationOrThrow(dto.getAssociationId());
-
-            // The member must belong to the target association
-            if (!existing.getMember().getAssociation().getId().equals(newAssociation.getId())) {
-                throw new IllegalArgumentException(
-                        "The member must belong to the target association");
-            }
-
-            existing.setAssociation(newAssociation);
+        if (dto.getAssociationId() != null && !dto.getAssociationId().equals(existing.getAssociation().getId())) {
+            throw new IllegalArgumentException("The contribution association cannot be changed");
         }
+        validateMoney(existing.getMontant(), CurrencyUtils.normalize(existing.getDevise()));
+        validateMoney(existing.getMontantPenalite(), CurrencyUtils.normalize(existing.getDevise()));
 
         log.info("updateCotisation ok - id: {}", id);
         return cotisationMapper.toDto(existing);
@@ -150,11 +149,10 @@ public class CotisationServiceImpl implements CotisationService {
     @Override
     public void deleteCotisation(Long id) {
 
-        CotisationEntity entity = getCotisationOrThrow(id);
+        CotisationEntity entity = getCotisationForUpdate(id);
 
-        if (!securityUtils.isSuperAdmin()) {
-            checkAdminOwnsAssociation(entity.getAssociation().getId());
-        }
+        securityUtils.checkAssociationAdminAccess(entity.getAssociation().getId());
+        validateFinancialModification(entity);
 
         cotisationRepository.delete(entity);
         log.info("deleteCotisation ok - id: {}", id);
@@ -176,6 +174,7 @@ public class CotisationServiceImpl implements CotisationService {
                 // Admins can only see contributions from their own associations
                 Set<Long> associationIds = associationRepository
                         .findIdsByUserId(securityUtils.getCurrentUser().getId());
+                if (associationIds == null || associationIds.isEmpty()) return Page.empty(pageable);
                 filter.setAssociationIds(associationIds);
             }
         }
@@ -265,7 +264,8 @@ public class CotisationServiceImpl implements CotisationService {
                 || c.getStatut() == StatutCotisation.EN_RETARD
                 || (c.getDateEcheance() != null
                 && c.getDateEcheance().isBefore(LocalDate.now())
-                && c.getStatut() != StatutCotisation.PAYEE);
+                && c.getStatut() != StatutCotisation.PAYEE
+                && c.getStatut() != StatutCotisation.ANNULEE);
     }
 
     private void validatePeriode(CotisationDto dto) {
@@ -276,7 +276,7 @@ public class CotisationServiceImpl implements CotisationService {
     }
 
     private void validateMontant(BigDecimal montant) {
-        if (montant != null && montant.compareTo(BigDecimal.ZERO) <= 0) {
+        if (montant == null || montant.compareTo(BigDecimal.ZERO) <= 0) {
             throw new IllegalArgumentException("Amount must be strictly positive");
         }
     }
@@ -318,5 +318,35 @@ public class CotisationServiceImpl implements CotisationService {
     private MemberEntity getMemberOrThrow(Long id) {
         return memberRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException(MEMBER, id));
+    }
+
+    private CotisationEntity getCotisationForUpdate(Long id) {
+        CotisationEntity entity = entityManager.find(CotisationEntity.class, id, LockModeType.PESSIMISTIC_WRITE);
+        if (entity == null) throw new ResourceNotFoundException(COTISATION, id);
+        return entity;
+    }
+
+    private void validateFinancialModification(CotisationEntity entity) {
+        if (entity.getStatut() == StatutCotisation.PAYEE || paiementRepository.existsByCotisationId(entity.getId())) {
+            throw new IllegalStateException("Contributions with recorded payments cannot be modified or deleted");
+        }
+    }
+
+    private void validatePaymentFields(CotisationDto dto) {
+        if (dto.getStatut() == StatutCotisation.PAYEE || dto.getReferencePaiement() != null) {
+            throw new IllegalArgumentException("Payments must be registered through the payment service");
+        }
+    }
+
+    private void validateMoney(BigDecimal amount, String currency) {
+        if (amount == null) return;
+        if (amount.signum() < 0 || amount.compareTo(new BigDecimal("100000000")) >= 0) {
+            throw new IllegalArgumentException("Invalid contribution amount");
+        }
+        try {
+            amount.setScale(Math.min(2, CurrencyUtils.getFractionDigits(currency)), RoundingMode.UNNECESSARY);
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("Invalid monetary precision for " + currency, ex);
+        }
     }
 }

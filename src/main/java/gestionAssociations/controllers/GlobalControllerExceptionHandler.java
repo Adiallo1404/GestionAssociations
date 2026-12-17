@@ -1,8 +1,11 @@
 package gestionAssociations.controllers;
 
+import gestionAssociations.exception.AiActionConflictException;
+import gestionAssociations.exception.ExchangeRateNotFoundException;
 import gestionAssociations.exception.ForbiddenActionException;
 import gestionAssociations.exception.ResourceAlreadyExistException;
 import gestionAssociations.exception.ResourceNotFoundException;
+import jakarta.validation.ConstraintViolationException;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.extern.slf4j.Slf4j;
@@ -11,13 +14,14 @@ import org.springframework.ai.retry.TransientAiException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
-import org.springframework.security.authentication.BadCredentialsException;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 
 import java.util.List;
 
@@ -26,10 +30,14 @@ import java.util.List;
 public class GlobalControllerExceptionHandler {
 
     @ResponseStatus(HttpStatus.CONFLICT)
-    @ExceptionHandler({ResourceAlreadyExistException.class,
-            gestionAssociations.exception.AiActionConflictException.class})
+    @ExceptionHandler({
+            ResourceAlreadyExistException.class,
+            AiActionConflictException.class
+    })
     public ApiError alreadyExist(Exception e) {
-        log.error(e.getMessage());
+
+        log.warn("Resource conflict: {}", e.getMessage());
+
         return new ApiError(
                 HttpStatus.CONFLICT.value(),
                 e.getMessage()
@@ -37,9 +45,14 @@ public class GlobalControllerExceptionHandler {
     }
 
     @ResponseStatus(HttpStatus.NOT_FOUND)
-    @ExceptionHandler(ResourceNotFoundException.class)
+    @ExceptionHandler({
+            ResourceNotFoundException.class,
+            ExchangeRateNotFoundException.class
+    })
     public ApiError notFound(Exception e) {
-        log.error(e.getMessage());
+
+        log.warn("Resource not found: {}", e.getMessage());
+
         return new ApiError(
                 HttpStatus.NOT_FOUND.value(),
                 e.getMessage()
@@ -47,15 +60,27 @@ public class GlobalControllerExceptionHandler {
     }
 
     @ResponseStatus(HttpStatus.BAD_REQUEST)
-    @ExceptionHandler({
-            IllegalArgumentException.class,
-            HttpMessageNotReadableException.class
-    })
-    public ApiError badRequest(Exception e) {
-        log.error(e.getMessage());
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ApiError badRequest(IllegalArgumentException e) {
+
+        log.warn("Invalid request: {}", e.getMessage());
+
         return new ApiError(
                 HttpStatus.BAD_REQUEST.value(),
                 e.getMessage()
+        );
+    }
+
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ApiError invalidRequestBody(
+            HttpMessageNotReadableException e) {
+
+        log.warn("Malformed request body");
+
+        return new ApiError(
+                HttpStatus.BAD_REQUEST.value(),
+                "Invalid or malformed request body."
         );
     }
 
@@ -64,15 +89,23 @@ public class GlobalControllerExceptionHandler {
     public ApiError invalidParameter(
             MethodArgumentTypeMismatchException e) {
 
-        log.warn("Invalid request parameter: {}", e.getName());
-
         return new ApiError(
                 HttpStatus.BAD_REQUEST.value(),
                 "Invalid value for parameter: " + e.getName()
         );
     }
 
-    // Triggered by @Valid validation failures on request bodies.
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ApiError missingParameter(
+            MissingServletRequestParameterException e) {
+
+        return new ApiError(
+                HttpStatus.BAD_REQUEST.value(),
+                "Missing required parameter: " + e.getParameterName()
+        );
+    }
+
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ApiError validationFailed(
@@ -82,10 +115,11 @@ public class GlobalControllerExceptionHandler {
                 .getFieldErrors()
                 .stream()
                 .map(error ->
-                        error.getField() + ": " + error.getDefaultMessage())
+                        error.getField() + ": "
+                                + error.getDefaultMessage())
                 .toList();
 
-        log.error("Validation failed: {}", errors);
+        log.warn("Request body validation failed");
 
         return new ApiError(
                 HttpStatus.BAD_REQUEST.value(),
@@ -94,33 +128,76 @@ public class GlobalControllerExceptionHandler {
         );
     }
 
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ApiError constraintViolation(
+            ConstraintViolationException e) {
+
+        List<String> errors = e.getConstraintViolations()
+                .stream()
+                .map(violation ->
+                        violation.getPropertyPath() + ": "
+                                + violation.getMessage())
+                .toList();
+
+        return new ApiError(
+                HttpStatus.BAD_REQUEST.value(),
+                "Constraint validation failed",
+                errors
+        );
+    }
+
+    @ExceptionHandler(HandlerMethodValidationException.class)
+    public org.springframework.http.ResponseEntity<ApiError>
+    methodValidationFailed(HandlerMethodValidationException e) {
+
+        if (e.isForReturnValue()) {
+
+            log.error("Controller return value validation failed");
+
+            return org.springframework.http.ResponseEntity
+                    .status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ApiError(
+                            HttpStatus.INTERNAL_SERVER_ERROR.value(),
+                            "An unexpected server error occurred."
+                    ));
+        }
+
+        return org.springframework.http.ResponseEntity
+                .badRequest()
+                .body(new ApiError(
+                        HttpStatus.BAD_REQUEST.value(),
+                        "Request parameter validation failed."
+                ));
+    }
+
     @ResponseStatus(HttpStatus.FORBIDDEN)
     @ExceptionHandler({
             ForbiddenActionException.class,
             AccessDeniedException.class
     })
     public ApiError forbiddenAction(Exception e) {
-        log.error(e.getMessage());
+
+        log.warn("Access denied");
+
         return new ApiError(
                 HttpStatus.FORBIDDEN.value(),
-                e.getMessage()
+                "Access denied."
         );
     }
 
     @ResponseStatus(HttpStatus.UNAUTHORIZED)
-    @ExceptionHandler({
-            BadCredentialsException.class,
-            UsernameNotFoundException.class
-    })
-    public ApiError unauthorized(Exception e) {
-        log.error(e.getMessage());
+    @ExceptionHandler(AuthenticationException.class)
+    public ApiError unauthorized(AuthenticationException e) {
+
+        log.warn("Authentication failed");
+
         return new ApiError(
                 HttpStatus.UNAUTHORIZED.value(),
-                "Invalid email or password"
+                "Authentication is required or credentials are invalid."
         );
     }
 
-    // Handle non-retryable AI provider failures.
     @ResponseStatus(HttpStatus.BAD_GATEWAY)
     @ExceptionHandler(NonTransientAiException.class)
     public ApiError aiProviderError(NonTransientAiException e) {
@@ -136,7 +213,6 @@ public class GlobalControllerExceptionHandler {
         );
     }
 
-    // Handle temporary AI provider failures.
     @ResponseStatus(HttpStatus.SERVICE_UNAVAILABLE)
     @ExceptionHandler(TransientAiException.class)
     public ApiError aiServiceUnavailable(TransientAiException e) {
@@ -148,14 +224,17 @@ public class GlobalControllerExceptionHandler {
 
         return new ApiError(
                 HttpStatus.SERVICE_UNAVAILABLE.value(),
-                "The AI service is temporarily unavailable. Please try again later."
+                "The AI service is temporarily unavailable. "
+                        + "Please try again later."
         );
     }
 
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     @ExceptionHandler(Exception.class)
     public ApiError internalError(Exception e) {
-        log.error("internalError", e);
+
+        log.error("Unexpected server error", e);
+
         return new ApiError(
                 HttpStatus.INTERNAL_SERVER_ERROR.value(),
                 "An unexpected server error occurred."
@@ -164,7 +243,7 @@ public class GlobalControllerExceptionHandler {
 
     @Data
     @AllArgsConstructor
-    static class ApiError {
+    public static class ApiError {
 
         private Integer code;
         private String message;

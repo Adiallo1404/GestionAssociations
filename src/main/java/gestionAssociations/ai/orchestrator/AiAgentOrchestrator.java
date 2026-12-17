@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 
 @Slf4j
 @Component
@@ -111,6 +112,29 @@ public class AiAgentOrchestrator {
                 systemPrompt,
                 context
         );
+    }
+
+    /**
+     * Delivers the completed agent response through the callback.
+     * Native model streaming is not yet enabled.
+     */
+    public AiChatResponseDto executeStreaming(
+            Long associationId,
+            Long conversationId,
+            Long userMessageId,
+            Consumer<String> onChunk) {
+
+        Objects.requireNonNull(onChunk, "Streaming callback is required");
+
+        AiChatResponseDto response = execute(
+                associationId,
+                conversationId,
+                userMessageId
+        );
+
+        onChunk.accept(response.getMessage().getContent());
+
+        return response;
     }
 
     /**

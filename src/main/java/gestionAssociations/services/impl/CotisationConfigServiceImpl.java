@@ -114,10 +114,6 @@ public class CotisationConfigServiceImpl implements CotisationConfigService {
      * Throws AccessDeniedException if the check fails — mapped to 403 by Spring Security.
      */
     private void checkAdminOwnsAssociation(Long associationId) {
-        // Query directly in DB rather than loading the full collection in memory
-        if (!associationRepository.existsByIdAndUserAssociationRolesUserId(
-                associationId, securityUtils.getCurrentUser().getId())) {
-            throw new AccessDeniedException("Access denied: you do not belong to this association");
-        }
+        securityUtils.checkAssociationAdminAccess(associationId);
     }
 }
